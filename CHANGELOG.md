@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- Remember the Keep awake setting across app and computer restarts. Quitting releases the power request until the next launch.
+
 ## 0.4.4
 
 - Resume an active countdown after quitting CosmicTile or restarting the Mac. Paused timers stay paused, and a timer that expired while the app was closed shows its alert on reopening.
