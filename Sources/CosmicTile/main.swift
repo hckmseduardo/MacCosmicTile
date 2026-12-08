@@ -148,7 +148,7 @@ import Darwin
     func applicationDidChangeScreenParameters(_ notification: Notification) { reminders.screenChanged() }
     func applicationWillTerminate(_ notification: Notification) {
         reminders.stop()
-        try? quickControls.keepAwake.setEnabled(false)
+        try? quickControls.keepAwake.release()
         controller.stop()
     }
 }

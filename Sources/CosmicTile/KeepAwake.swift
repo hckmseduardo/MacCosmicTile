@@ -3,10 +3,27 @@ import IOKit.pwr_mgt
 
 /// A process-scoped assertion; never changes persistent power settings.
 @MainActor final class KeepAwake {
+    private let defaults: UserDefaults
+    private static let preferenceKey = "keepAwakeEnabled"
     private var assertion: IOPMAssertionID?
     var enabled: Bool { assertion != nil }
 
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        do { try setAssertion(defaults.bool(forKey: Self.preferenceKey)) }
+        catch { NSLog("Could not restore Keep awake: %@", error.localizedDescription) }
+    }
+
     func setEnabled(_ value: Bool) throws {
+        try setAssertion(value)
+        defaults.set(value, forKey: Self.preferenceKey)
+    }
+
+    func release() throws {
+        try setAssertion(false)
+    }
+
+    private func setAssertion(_ value: Bool) throws {
         guard value != enabled else { return }
         if value {
             var identifier: IOPMAssertionID = 0
