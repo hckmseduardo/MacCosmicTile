@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4
+
+- Resume an active countdown after quitting CosmicTile or restarting the Mac. Paused timers stay paused, and a timer that expired while the app was closed shows its alert on reopening.
+- Remember the last hydration notification and the next scheduled reminder. Multiple missed intervals produce one alert and keep the original cadence.
+
 ## 0.4.3
 
 - Add an optional floating countdown with a visual alert when time runs out.

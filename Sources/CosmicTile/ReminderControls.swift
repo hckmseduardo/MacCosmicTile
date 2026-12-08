@@ -3,7 +3,10 @@ import TileCore
 
 @MainActor final class ReminderControls {
     private let defaults = UserDefaults.standard
+    private let launchTime = Date().timeIntervalSince1970
     private let origin = ContinuousClock.now
+    private let stateKey = "reminders.session.v1"
+    private var savedState = DesktopReminders()
     private var state = DesktopReminders()
     private var ticker: Timer?
     private var timerPanel: NSPanel?
@@ -21,9 +24,10 @@ import TileCore
 
     private var now: Double {
         let elapsed = origin.duration(to: .now).components
-        return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+        return launchTime + Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
     }
     private var timerDuration: Double { Double(timerMinutes * 60) }
+    private var waterInterval: Double? { waterEnabled ? Double(waterMinutes * 60) : nil }
     var actionTitle: String {
         switch state.countdown {
         case .idle: "Iniciar"
@@ -40,8 +44,16 @@ import TileCore
     func start() {
         timerMinutes = savedMinutes("reminders.timerMinutes", fallback: 5)
         waterMinutes = savedMinutes("reminders.waterMinutes", fallback: 30)
-        setTimerEnabled(defaults.bool(forKey: "reminders.timerEnabled"))
-        setWaterEnabled(defaults.bool(forKey: "reminders.waterEnabled"))
+        timerEnabled = defaults.bool(forKey: "reminders.timerEnabled")
+        waterEnabled = defaults.bool(forKey: "reminders.waterEnabled")
+        if let data = defaults.data(forKey: stateKey),
+           let session = try? JSONDecoder().decode(DesktopReminders.self, from: data) {
+            state = session
+            savedState = session
+        }
+        state.restore(timerEnabled: timerEnabled, waterInterval: waterInterval, at: now)
+        if timerEnabled && !state.timerHidden { showTimer() }
+        updateTicker()
     }
 
     func stop() {
@@ -85,7 +97,7 @@ import TileCore
     }
 
     private func updateWaterInterval() {
-        state.setWaterInterval(waterEnabled ? Double(waterMinutes * 60) : nil, at: now)
+        state.setWaterInterval(waterInterval, at: now)
         refresh()
     }
 
@@ -114,6 +126,10 @@ import TileCore
     private func refresh() {
         let current = now
         state.update(at: current)
+        if state != savedState, let data = try? JSONEncoder().encode(state) {
+            defaults.set(data, forKey: stateKey)
+            savedState = state
+        }
         if timerPanel?.isVisible == true {
             let remaining = state.timerRemaining(at: current, duration: timerDuration)
             clock.stringValue = Self.clockText(remaining)
@@ -146,8 +162,14 @@ import TileCore
 
     func showTimer() {
         guard timerEnabled else { return }
+        state.timerHidden = false
         if timerPanel == nil {
-            let hide = ActionButton("Ocultar") { [weak self] in self?.timerPanel?.orderOut(nil) }
+            let hide = ActionButton("Ocultar") { [weak self] in
+                guard let self else { return }
+                state.timerHidden = true
+                timerPanel?.orderOut(nil)
+                refresh()
+            }
             hide.keyEquivalent = String(UnicodeScalar(27))
             hide.keyEquivalentModifierMask = []
             let title = NSTextField(labelWithString: "Temporizador")

@@ -80,6 +80,8 @@ In **Ajustes → Geral**, turn on **Abrir ao iniciar sessão** to open CosmicTil
 
 Open **Temporizador e hidratação…** from the menu bar. Enable each option separately and enter the duration or reminder interval in minutes. The floating timer can be dragged, paused, reset, or hidden while it runs. An orange alert appears when it ends. The blue water reminder repeats at the configured interval, and **Já bebi** closes the current alert.
 
+Reopening CosmicTile after quitting or rebooting counts the time spent away. A paused timer stays paused. If the timer finished or a water reminder was missed, its alert appears on reopening. Missed water reminders produce one alert, and the next one keeps its original schedule.
+
 ### Choose which monitors tile
 
 Click **▦** to open the quick controls. Switch individual monitors on/off by name, or open the settings window for the same switches. The status icon shows the number of active displays, for example **▦ 1/2**.

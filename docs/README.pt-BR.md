@@ -26,6 +26,8 @@ Em **Ajustes → Geral**, ative **Abrir ao iniciar sessão** para que o CosmicTi
 
 Abra **Temporizador e hidratação…** na barra de menus para ativar cada opção e configurar a duração ou o intervalo em minutos. O temporizador pode ser movido, pausado, zerado ou ocultado e mostra um alerta laranja ao terminar. Um alerta azul lembra de beber água no intervalo escolhido. Clique em **Já bebi** para fechar o alerta atual.
 
+Ao reabrir o CosmicTile, inclusive depois de reiniciar o computador, o temporizador desconta o tempo que passou fechado. Se estava pausado, continua pausado. Se o prazo terminou, o alerta aparece ao abrir o app. Vários lembretes de água vencidos geram um único aviso, e o próximo mantém o horário previsto.
+
 ## Monitores independentes
 
 **Control + Option + T** alterna o monitor da janela focada; sem uma janela disponível, usa a tela sob o ponteiro. **Control + Option + Shift + T** alterna todos. Desativar um monitor restaura as posições das janelas dele e mantém os outros como estavam. Novos monitores iniciam desativados.
