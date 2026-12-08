@@ -15,9 +15,11 @@ import TileCore
         SMAppService.openSystemSettingsLoginItems()
     }
     private let loginItemControls = NSStackView()
+    private let reminderSettings: ReminderSettings
 
-    init(controller: Controller) {
+    init(controller: Controller, reminders: ReminderControls) {
         self.controller = controller
+        reminderSettings = ReminderSettings(controls: reminders)
         super.init()
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 840), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "CosmicTile · Ajustes"
@@ -45,7 +47,7 @@ import TileCore
         brandRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         root.addArrangedSubview(label("Cada tela, seu ritmo.", size: 30, weight: .bold))
         root.addArrangedSubview(label("Tiling independente por monitor. Foco sempre à vista.", size: 14, color: .secondaryLabelColor))
-        tabs = NSSegmentedControl(labels: ["Monitores e destaque", "Atalhos de teclado", "Geral"], trackingMode: .selectOne, target: self, action: #selector(tabChanged))
+        tabs = NSSegmentedControl(labels: ["Monitores e destaque", "Atalhos de teclado", "Geral", "Lembretes"], trackingMode: .selectOne, target: self, action: #selector(tabChanged))
         tabs.selectedSegment = 0; root.addArrangedSubview(tabs)
         body.orientation = .vertical; body.alignment = .leading; body.spacing = 14
         root.addArrangedSubview(body)
@@ -74,15 +76,27 @@ import TileCore
         loginItemControls.addArrangedSubview(loginItemSettings)
         refresh()
     }
-    func show() { refresh(); window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate() }
+    func show(reminders: Bool = false) {
+        if reminders { tabs.selectedSegment = 3 }
+        refresh()
+        window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
     @objc private func tabChanged() { refresh() }
     func refresh() {
+        if tabs.selectedSegment == 3, reminderSettings.timer.isDescendant(of: body) { return }
         for child in body.arrangedSubviews { body.removeArrangedSubview(child); child.removeFromSuperview() }
         if tabs.selectedSegment == 1 { buildShortcuts(); return }
         if tabs.selectedSegment == 2 {
             refreshLoginItem()
             addCard("INÍCIO DE SESSÃO", subtitle: "O CosmicTile abre na barra de menus.",
                     contents: [loginItemControls])
+            return
+        }
+        if tabs.selectedSegment == 3 {
+            addCard("TEMPORIZADOR", subtitle: "Um alerta visual aparece ao fim da contagem.",
+                    contents: [reminderSettings.timer])
+            addCard("HIDRATAÇÃO", subtitle: "Um alerta visual aparece a cada intervalo.",
+                    contents: [reminderSettings.water])
             return
         }
         let preview = LayoutPreview()

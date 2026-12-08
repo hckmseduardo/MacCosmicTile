@@ -8,6 +8,7 @@ import AppKit
     var checkForUpdates: (() -> Void)?
     var dismiss: (() -> Void)?
     var settings: (() -> Void)?
+    var reminderSettings: (() -> Void)?
     var executeWindowCommand: ((() -> Void) -> Void)?
     private let stack = NSStackView()
     init(controller: Controller, updater: Updater) { self.controller = controller; self.updater = updater; super.init(nibName: nil, bundle: nil) }
@@ -47,6 +48,7 @@ import AppKit
         }
         hint.setButtonType(.switch); hint.state = controller.focusIndicator.enabled ? .on : .off; add(hint)
         button("Ajustes, cores e guia de atalhos…") { [weak self] in self?.dismiss?(); self?.settings?() }
+        button("Temporizador e hidratação…") { [weak self] in self?.dismiss?(); self?.reminderSettings?() }
         separator()
         button("Redimensionar com setas                 ⌃⌥R", windowCommand: true) { [weak self] in self?.controller.toggleResize() }
         button("Alternar janela flutuante                    ⌃⌥F", windowCommand: true) { [weak self] in self?.controller.floatFocused() }

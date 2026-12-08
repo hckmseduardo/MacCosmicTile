@@ -76,6 +76,10 @@ Keep the app in one stable location. Rebuilding or replacing a locally signed ap
 
 In **Ajustes → Geral**, turn on **Abrir ao iniciar sessão** to open CosmicTile in the menu bar when you sign in. If macOS asks for approval, use **Abrir Itens de Início…** to approve it in System Settings. Turn off the same option to stop opening CosmicTile at login.
 
+### Floating timer and water reminders
+
+Open **Temporizador e hidratação…** from the menu bar. Enable each option separately and enter the duration or reminder interval in minutes. The floating timer can be dragged, paused, reset, or hidden while it runs. An orange alert appears when it ends. The blue water reminder repeats at the configured interval, and **Já bebi** closes the current alert.
+
 ### Choose which monitors tile
 
 Click **▦** to open the quick controls. Switch individual monitors on/off by name, or open the settings window for the same switches. The status icon shows the number of active displays, for example **▦ 1/2**.

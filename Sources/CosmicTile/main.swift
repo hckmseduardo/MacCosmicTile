@@ -6,6 +6,7 @@ import Darwin
     let controller = Controller()
     let updater = Updater()
     let hotkeys = Hotkeys()
+    let reminders = ReminderControls()
     var status: NSStatusItem!
     var resizeHint: NSPanel?
     var preferences: Preferences?
@@ -41,6 +42,7 @@ import Darwin
         updater.start()
         quickControls.dismiss = { [weak self] in self?.popover.performClose(nil) }
         quickControls.settings = { [weak self] in self?.showPreferences() }
+        quickControls.reminderSettings = { [weak self] in self?.showPreferences(showReminders: true) }
         quickControls.executeWindowCommand = { [weak self] operation in
             guard let self else { return }
             let target = commandTarget
@@ -78,6 +80,7 @@ import Darwin
             hotkeys.add(key, command: true) { [weak self] in self?.controller.resizeDirection(x, y) }
             hotkeys.add(key, shift: true) { [weak self] in self?.controller.neighbor(x, y, swap: true) }
         }
+        reminders.start()
         updateStatus()
         if CommandLine.arguments.contains("--show-settings") { showPreferences() }
         if CommandLine.arguments.contains("--show-controls") { DispatchQueue.main.async { self.togglePopover() } }
@@ -88,10 +91,10 @@ import Darwin
         status.button?.title = controller.resizeMode ? " ↔" : active > 0 ? " \(active)/\(controller.screens.count)" : ""
         status.button?.toolTip = "CosmicTile · \(active) monitores com tiling · Control + Option + T alterna a tela focada"
     }
-    func showPreferences() {
-        if preferences == nil { preferences = Preferences(controller: controller) }
+    func showPreferences(showReminders: Bool = false) {
+        if preferences == nil { preferences = Preferences(controller: controller, reminders: reminders) }
         preferences?.openQuickControls = { [weak self] in self?.togglePopover() }
-        preferences?.show()
+        preferences?.show(reminders: showReminders)
     }
     func showResizeHint(_ active: Bool) {
         resizeKeys.forEach { hotkeys.remove($0) }; resizeKeys.removeAll()
@@ -142,7 +145,12 @@ import Darwin
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showPreferences(); return true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { updater.prepareToQuit() }
-    func applicationWillTerminate(_ notification: Notification) { try? quickControls.keepAwake.setEnabled(false); controller.stop() }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { reminders.screenChanged() }
+    func applicationWillTerminate(_ notification: Notification) {
+        reminders.stop()
+        try? quickControls.keepAwake.setEnabled(false)
+        controller.stop()
+    }
 }
 if CommandLine.arguments.dropFirst().first == UpdateInstaller.helperArgument {
     let helperApp = NSApplication.shared
