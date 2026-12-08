@@ -1,8 +1,10 @@
 # GitHub release updates
 
-CosmicTile checks the public GitHub releases list at startup and at most once per 24 hours. **Check for updates…** runs an immediate check, and **Automatically check for updates** can disable scheduled checks. Current preview releases are included. No GitHub account or runtime token is required.
+CosmicTile checks the public GitHub releases list at startup and at most once per 24 hours. **Verificar atualizações…** runs an immediate check, and **Verificar diariamente** can disable scheduled checks. Current preview releases are included. No GitHub account or runtime token is required.
 
-A compatible newer release displays its version, notes and download size. **Later** is the default keyboard action. **Install and Restart** authorizes the download and installation. Declining suppresses that version's automatic prompt, while manual checks remain available.
+**Instalar e reabrir automaticamente** authorizes scheduled checks to download, verify and install new versions and relaunch the app. It is off by default. Enabling it starts a check. Turning off daily checks also turns off unattended installation. A manual check still asks before installing. After a rollback, use a manual check to retry the same version.
+
+With the default settings, a compatible newer release displays its version, notes and download size. **Mais tarde** is the default keyboard action. **Instalar e reiniciar** authorizes the download and installation. Declining suppresses that version's automatic prompt, while manual checks remain available.
 
 ## Download and installation
 

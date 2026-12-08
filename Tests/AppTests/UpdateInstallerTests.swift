@@ -3,6 +3,23 @@ import XCTest
 @testable import CosmicTile
 
 @MainActor final class UpdateInstallerTests: XCTestCase {
+    func testAutomaticInstallRequiresOptInAndSurvivesRelaunch() throws {
+        let suite = "UpdatePreferencesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let updater = Updater(defaults: defaults)
+        XCTAssertTrue(updater.automaticChecks)
+        XCTAssertFalse(updater.automaticInstall)
+        updater.automaticChecks = false
+        updater.automaticInstall = true
+        let reopened = Updater(defaults: defaults)
+        XCTAssertTrue(reopened.automaticChecks)
+        XCTAssertTrue(reopened.automaticInstall)
+        reopened.automaticChecks = false
+        reopened.automaticChecks = true
+        XCTAssertFalse(reopened.automaticInstall)
+    }
+
     func testBeginCreatesPrivateStagingDirectory() throws {
         let (installer, _) = try fixture(createStaging: false)
         defer { cleanUp(installer) }

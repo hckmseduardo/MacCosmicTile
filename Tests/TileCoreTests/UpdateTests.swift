@@ -31,6 +31,18 @@ final class UpdateTests: XCTestCase {
     func testRejectsMalformedDigest() {
         XCTAssertNil(ReleasePolicy.select([release(digest: "sha256:123")], current: "0.4.0", architecture: "arm64"))
     }
+    func testOnlyAnOptedInScheduledCheckAuthorizesUnattendedInstallation() {
+        for checks in [false, true] {
+            for install in [false, true] {
+                for skipped in [false, true] {
+                    XCTAssertEqual(UpdateAction.forRelease(manual: true, checks: checks, autoInstall: install, skipped: skipped), .ask)
+                    let expected: UpdateAction = checks && !skipped ? (install ? .install : .ask) : .skip
+                    XCTAssertEqual(UpdateAction.forRelease(manual: false, checks: checks, autoInstall: install, skipped: skipped), expected)
+                }
+            }
+        }
+    }
+
     func testDecliningDoesNotReturnDownloadWork() {
         let offer = ReleasePolicy.select([release()], current: "0.4.0", architecture: "arm64")!
         var flow = UpdateFlow()

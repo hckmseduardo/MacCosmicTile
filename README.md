@@ -123,9 +123,11 @@ While resize mode is active, unmodified arrow keys are temporarily captured. The
 
 ![Update controls in the native quick panel](docs/images/updates-controls.png)
 
-Use **Check for updates…** in the quick controls. Automatic checks run at startup and at most daily; use **Automatically check for updates** to turn them off. Compatible preview releases are included.
+Use **Verificar atualizações…** in the quick controls. Automatic checks run at startup and at most daily; use **Verificar diariamente** to turn them off. Compatible preview releases are included.
 
-A new version shows its release notes and download size. Choose **Install and Restart** to approve the update. CosmicTile verifies and extracts the download, replaces the app at its current location and reopens. If the new version fails to start, CosmicTile restores the previous version. **Later** defers the update and **Release notes** opens GitHub.
+Enable **Instalar e reabrir automaticamente** in the quick controls to have CosmicTile install compatible updates and restart itself. This preference is off by default and is saved across launches.
+
+With the default settings, a new version shows its release notes and download size. Choose **Instalar e reiniciar** to approve the update. CosmicTile verifies and extracts the download, replaces the app at its current location and reopens. If the new version fails to start, CosmicTile restores the previous version. **Mais tarde** defers the update and **Notas da versão** opens GitHub.
 
 Updating from v0.4.1 or earlier requires [one final manual installation](#install). See [update behavior and trust policy](docs/UPDATES.md).
 

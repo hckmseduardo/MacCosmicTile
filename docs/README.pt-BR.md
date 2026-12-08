@@ -72,6 +72,8 @@ Versão inicial: ainda não tem pilhas com abas, arraste com prévia, regras por
 
 ## Atualizações
 
-No painel rápido, **Check for updates…** consulta novas versões no GitHub. A consulta automática ocorre ao iniciar e no máximo uma vez por dia. Ao escolher **Install and Restart**, o CosmicTile baixa e verifica a atualização, substitui o app no mesmo local e reabre. Se a nova versão falhar ao iniciar, a anterior é restaurada. **Later** adia a atualização e **Release notes** abre as notas.
+No painel rápido, **Verificar atualizações…** consulta novas versões no GitHub. A consulta automática ocorre ao iniciar e no máximo uma vez por dia. Ao escolher **Instalar e reiniciar**, o CosmicTile baixa e verifica a atualização, substitui o app no mesmo local e reabre. Se a nova versão falhar ao iniciar, a anterior é restaurada. **Mais tarde** adia a atualização e **Notas da versão** abre as notas.
+
+Para receber atualizações sem confirmar cada versão, marque **Instalar e reabrir automaticamente** no painel rápido. A opção começa desmarcada. Ao ativá-la, o CosmicTile verifica se há uma atualização e passa a instalar as próximas versões compatíveis enquanto estiver aberto. Desmarcar **Verificar diariamente** também desativa a instalação automática.
 
 Quem usa a v0.4.1 ou anterior precisa fazer uma última instalação manual para receber o novo atualizador.
