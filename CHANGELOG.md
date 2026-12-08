@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- Optionally download, verify and install updates in place, then reopen CosmicTile automatically. Enable this in the quick controls.
+
 ## 0.4.5
 
 - Remember the Keep awake setting across app and computer restarts. Quitting releases the power request until the next launch.

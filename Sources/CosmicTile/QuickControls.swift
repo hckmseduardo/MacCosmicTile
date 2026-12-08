@@ -78,10 +78,24 @@ import AppKit
         add(label("Esc ou clique fora para fechar.\n⌃ Control  ·  ⌥ Option  ·  ⇧ Shift", size: 11))
         separator()
         button(updater.status) { [weak self] in self?.checkForUpdates?() }
-        let autoUpdates = ActionButton("Automatically check for updates") { [weak self] in
-            guard let self else { return }; updater.automaticChecks.toggle(); refresh()
+        let updateOptions = NSStackView()
+        updateOptions.orientation = .horizontal
+        updateOptions.spacing = 10
+        let autoUpdates = ActionButton("Verificar diariamente") { [weak self] in
+            self?.updater.automaticChecks.toggle()
         }
-        autoUpdates.setButtonType(.switch); autoUpdates.state = updater.automaticChecks ? .on : .off; add(autoUpdates)
+        autoUpdates.setButtonType(.switch)
+        autoUpdates.state = updater.automaticChecks ? .on : .off
+        updateOptions.addArrangedSubview(autoUpdates)
+        let autoInstall = ActionButton("Instalar e reabrir automaticamente") { [weak self] in
+            guard let updater = self?.updater else { return }
+            updater.automaticInstall.toggle()
+            if updater.automaticInstall { updater.check(manual: false, immediately: true) }
+        }
+        autoInstall.setButtonType(.switch)
+        autoInstall.state = updater.automaticInstall ? .on : .off
+        updateOptions.addArrangedSubview(autoInstall)
+        add(updateOptions)
         let awake = ActionButton("Keep awake") { [weak self] in
             guard let self else { return }
             do { try keepAwake.setEnabled(!keepAwake.enabled) }

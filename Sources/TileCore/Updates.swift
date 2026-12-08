@@ -87,6 +87,16 @@ public enum ReleasePolicy {
     }
 }
 
+public enum UpdateAction: Sendable {
+    case skip, ask, install
+
+    public static func forRelease(manual: Bool, checks: Bool, autoInstall: Bool, skipped: Bool) -> Self {
+        if manual { return .ask }
+        if !checks || skipped { return .skip }
+        return autoInstall ? .install : .ask
+    }
+}
+
 /// The only state transition returning download work requires an explicit approval.
 public struct UpdateFlow: Sendable {
     private enum Phase: Sendable { case idle, checking, available(UpdateCandidate), downloading }
