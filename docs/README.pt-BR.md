@@ -22,6 +22,10 @@ A build é assinada localmente, sem notarização Apple. O macOS pode exigir **A
 
 Em **Ajustes → Geral**, ative **Abrir ao iniciar sessão** para que o CosmicTile apareça na barra de menus ao entrar na sua conta. Se o macOS pedir autorização, clique em **Abrir Itens de Início…** e permita a abertura nos Ajustes do Sistema. Para desativar, desmarque a mesma opção.
 
+## Temporizador e hidratação
+
+Abra **Temporizador e hidratação…** na barra de menus para ativar cada opção e configurar a duração ou o intervalo em minutos. O temporizador pode ser movido, pausado, zerado ou ocultado e mostra um alerta laranja ao terminar. Um alerta azul lembra de beber água no intervalo escolhido. Clique em **Já bebi** para fechar o alerta atual.
+
 ## Monitores independentes
 
 **Control + Option + T** alterna o monitor da janela focada; sem uma janela disponível, usa a tela sob o ponteiro. **Control + Option + Shift + T** alterna todos. Desativar um monitor restaura as posições das janelas dele e mantém os outros como estavam. Novos monitores iniciam desativados.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- Add an optional floating countdown with a visual alert when time runs out.
+- Add optional recurring hydration reminders with a visual alert. Configure both features independently from the menu bar.
+
 ## 0.4.2
 
 - Install approved updates in place and reopen CosmicTile automatically.
