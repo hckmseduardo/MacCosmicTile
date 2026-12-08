@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.5
 
 - Remember the Keep awake setting across app and computer restarts. Quitting releases the power request until the next launch.
 
