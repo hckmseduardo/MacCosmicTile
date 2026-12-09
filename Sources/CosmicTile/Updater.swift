@@ -117,7 +117,7 @@ import TileCore
         let response = alert.runModal()
         guard response == .alertFirstButtonReturn else {
             _ = flow.respond(approved: false)
-            if response == .alertThirdButtonReturn {
+            if response == .alertThirdButtonReturn, !candidate.isSuppressed(by: defaults.string(forKey: "updates.ignoredTag")) {
                 defaults.set(candidate.tag, forKey: "updates.ignoredTag")
             }
             if response.rawValue == NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + 3 {
