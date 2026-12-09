@@ -17,6 +17,7 @@ import TileCore
         set {
             defaults.set(newValue, forKey: "updates.automatic")
             if !newValue { defaults.removeObject(forKey: "updates.autoInstall") }
+            scheduleDailyCheck()
             onChange?()
         }
     }
@@ -34,36 +35,54 @@ import TileCore
         if let candidate { return "Atualização disponível: \(candidate.tag)…" }
         return "Verificar atualizações…"
     }
-    func start() {
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(10))
-            self?.check(manual: false)
-        }
-        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+    // Relaunch and wake both use the same saved deadline as a running app.
+    func start() { scheduleDailyCheck(minimumDelay: 10) }
+
+    private func scheduleDailyCheck(minimumDelay: TimeInterval = 0.1) {
+        timer?.invalidate()
+        timer = nil
+        guard automaticChecks else { return }
+        let delay = DailyUpdateCheck.remaining(last: defaults.double(forKey: "updates.lastCheck"),
+                                               now: Date().timeIntervalSince1970)
+        timer = Timer.scheduledTimer(withTimeInterval: max(minimumDelay, delay), repeats: false) { [weak self] _ in
             Task { @MainActor in self?.check(manual: false) }
         }
     }
+
     func check(manual: Bool, immediately: Bool = false) {
+        let now = Date().timeIntervalSince1970
         if !manual {
-            let last = defaults.double(forKey: "updates.lastCheck")
-            guard automaticChecks, immediately || Date().timeIntervalSince1970 - last >= 24 * 3600 else { return }
+            guard automaticChecks else { return }
+            if !immediately && DailyUpdateCheck.remaining(last: defaults.double(forKey: "updates.lastCheck"), now: now) > 0 {
+                scheduleDailyCheck()
+                return
+            }
         }
-        guard flow.beginCheck() else { return }
-        defaults.set(Date().timeIntervalSince1970, forKey: "updates.lastCheck")
+        guard flow.beginCheck() else {
+            if !manual { scheduleDailyCheck(minimumDelay: 60) }
+            return
+        }
+        defaults.set(now, forKey: "updates.lastCheck")
+        scheduleDailyCheck()
+        candidate = nil
         onChange?()
         Task { [weak self] in
             guard let self else { return }
             do {
                 let result = try await service.check(current: Self.currentVersion)
-                candidate = result; flow.completeCheck(result); onChange?()
+                flow.completeCheck(result)
                 guard let result else {
+                    onChange?()
                     if manual { showMessage("Nenhuma atualização disponível", "Você já está na versão mais recente compatível com este Mac. Versão instalada: \(Self.currentVersion).") }
                     return
                 }
                 let ignored = defaults.string(forKey: "updates.ignoredTag")
-                switch UpdateAction.forRelease(manual: manual, checks: automaticChecks, autoInstall: automaticInstall, skipped: ignored == result.tag) {
-                case .skip: flow.finish()
-                case .ask: offer(result)
+                switch UpdateAction.forRelease(manual: manual, checks: automaticChecks, autoInstall: automaticInstall, skipped: result.isSuppressed(by: ignored)) {
+                case .skip:
+                    flow.finish(); onChange?()
+                case .ask:
+                    candidate = result; onChange?()
+                    offer(result)
                 case .install: install(automatically: true)
                 }
             } catch {
@@ -89,7 +108,8 @@ import TileCore
         let megabytes = String(format: "%.1f", Double(candidate.size) / 1_048_576)
         alert.informativeText = "Versão instalada: \(Self.currentVersion) · Download: \(megabytes) MB\n\n\(UpdateNotes.summary(candidate.notes))\n\nO CosmicTile verificará o download, instalará a atualização no mesmo local e reabrirá."
         alert.addButton(withTitle: "Instalar e reiniciar")
-        alert.addButton(withTitle: "Mais tarde")
+        alert.addButton(withTitle: "Lembrar depois")
+        alert.addButton(withTitle: "Ignorar esta versão")
         alert.addButton(withTitle: "Notas da versão")
         alert.buttons[0].keyEquivalent = ""
         alert.buttons[1].keyEquivalent = "\r"
@@ -97,8 +117,15 @@ import TileCore
         let response = alert.runModal()
         guard response == .alertFirstButtonReturn else {
             _ = flow.respond(approved: false)
-            if response == .alertSecondButtonReturn { defaults.set(candidate.tag, forKey: "updates.ignoredTag") }
-            if response == .alertThirdButtonReturn { NSWorkspace.shared.open(candidate.releasePage) }
+            if response == .alertThirdButtonReturn {
+                defaults.set(candidate.tag, forKey: "updates.ignoredTag")
+            }
+            if response.rawValue == NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + 3 {
+                NSWorkspace.shared.open(candidate.releasePage)
+            }
+            if candidate.isSuppressed(by: defaults.string(forKey: "updates.ignoredTag")) {
+                self.candidate = nil
+            }
             onChange?(); return
         }
         install(automatically: false)

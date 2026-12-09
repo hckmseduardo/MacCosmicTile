@@ -4,7 +4,7 @@ CosmicTile checks the public GitHub releases list at startup and at most once pe
 
 **Instalar e reabrir automaticamente** authorizes scheduled checks to download, verify and install new versions and relaunch the app. It is off by default. Enabling it starts a check. Turning off daily checks also turns off unattended installation. A manual check still asks before installing. After a rollback, use a manual check to retry the same version.
 
-With the default settings, a compatible newer release displays its version, notes and download size. **Mais tarde** is the default keyboard action. **Instalar e reiniciar** authorizes the download and installation. Declining suppresses that version's automatic prompt, while manual checks remain available.
+With the default settings, a compatible newer release displays its version, notes and download size. **Lembrar depois** is the default keyboard action and defers the offer until the next daily check. **Instalar e reiniciar** authorizes the download and installation. **Ignorar esta versão** saves the choice across launches and silences automatic offers until a newer compatible release is available. A manual check can show the skipped version again.
 
 ## Download and installation
 

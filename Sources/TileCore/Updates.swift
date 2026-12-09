@@ -60,6 +60,10 @@ public struct UpdateCandidate: Sendable, Equatable {
     public let url: URL
     public let size: Int64
     public let sha256: String
+    public func isSuppressed(by skippedTag: String?) -> Bool {
+        guard let skippedTag, let skipped = SemanticVersion(skippedTag), let offered = SemanticVersion(tag) else { return false }
+        return offered <= skipped
+    }
     public var releasePage: URL { URL(string: "https://github.com/\(ReleasePolicy.repository)/releases/tag/\(tag)")! }
 }
 public enum ReleasePolicy {
@@ -84,6 +88,13 @@ public enum ReleasePolicy {
             }
         }
         return nil
+    }
+}
+
+public enum DailyUpdateCheck {
+    public static func remaining(last: TimeInterval, now: TimeInterval) -> TimeInterval {
+        guard last > 0, last <= now else { return 0 }
+        return max(0, 24 * 3600 - (now - last))
     }
 }
 

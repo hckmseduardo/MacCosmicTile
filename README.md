@@ -127,7 +127,7 @@ Use **Verificar atualizações…** in the quick controls. Automatic checks run 
 
 Enable **Instalar e reabrir automaticamente** in the quick controls to have CosmicTile install compatible updates and restart itself. This preference is off by default and is saved across launches.
 
-With the default settings, a new version shows its release notes and download size. Choose **Instalar e reiniciar** to approve the update. CosmicTile verifies and extracts the download, replaces the app at its current location and reopens. If the new version fails to start, CosmicTile restores the previous version. **Mais tarde** defers the update and **Notas da versão** opens GitHub.
+With the default settings, a new version shows its release notes and download size. Choose **Instalar e reiniciar** to approve the update. CosmicTile verifies and extracts the download, replaces the app at its current location and reopens. If the new version fails to start, CosmicTile restores the previous version. **Lembrar depois** defers the offer until the next daily check. **Ignorar esta versão** silences automatic offers until a newer compatible version, including after a restart. A manual check can offer the skipped version again.
 
 Updating from v0.4.1 or earlier requires [one final manual installation](#install). See [update behavior and trust policy](docs/UPDATES.md).
 
