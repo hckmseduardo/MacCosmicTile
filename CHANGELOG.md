@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.7
 
 - Schedule the daily check from the last saved check, including after wake. Update offers distinguish skipping a release from deferring it until the next check.
 
