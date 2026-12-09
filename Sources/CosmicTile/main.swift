@@ -39,6 +39,8 @@ import Darwin
             guard let self else { return }
             if popover.isShown { quickControls.refresh() }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(scheduleUpdateAfterWake),
+                                                         name: NSWorkspace.didWakeNotification, object: nil)
         updater.start()
         quickControls.dismiss = { [weak self] in self?.popover.performClose(nil) }
         quickControls.settings = { [weak self] in self?.showPreferences() }
@@ -86,6 +88,8 @@ import Darwin
         if CommandLine.arguments.contains("--show-controls") { DispatchQueue.main.async { self.togglePopover() } }
         DispatchQueue.main.async { UpdateInstaller.signalStartup() }
     }
+    @objc private func scheduleUpdateAfterWake(_ notification: Notification) { updater.start() }
+
     func updateStatus() {
         let active = controller.monitorTiling.active.count
         status.button?.title = controller.resizeMode ? " ↔" : active > 0 ? " \(active)/\(controller.screens.count)" : ""

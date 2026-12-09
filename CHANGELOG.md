@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- Schedule the daily check from the last saved check, including after wake. Update offers distinguish skipping a release from deferring it until the next check.
+
 ## 0.4.6
 
 - Optionally download, verify and install updates in place, then reopen CosmicTile automatically. Enable this in the quick controls.

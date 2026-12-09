@@ -31,6 +31,28 @@ final class UpdateTests: XCTestCase {
     func testRejectsMalformedDigest() {
         XCTAssertNil(ReleasePolicy.select([release(digest: "sha256:123")], current: "0.4.0", architecture: "arm64"))
     }
+    func testDailyChecksReuseTheSavedDeadlineAfterRestartAndWake() {
+        let last: TimeInterval = 100_000
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: 0, now: last), 0)
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: last, now: last + 3600), 23 * 3600)
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: last, now: last + 86_399), 1)
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: last, now: last + 86_400), 0)
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: last, now: last + 200_000), 0)
+        XCTAssertEqual(DailyUpdateCheck.remaining(last: last, now: last - 1), 0)
+    }
+
+    func testSkipLastsUntilANewerCompatibleVersionAndManualChecksCanReconsider() throws {
+        for (tag, expected): (String, UpdateAction) in [
+            ("v0.4.9", .skip), ("v0.5.0", .skip), ("v0.5.0+rebuilt", .skip), ("v0.5.1-beta.1", .ask)
+        ] {
+            let offer = try XCTUnwrap(ReleasePolicy.select([release(tag)], current: "0.4.0", architecture: "arm64"))
+            let skipped = offer.isSuppressed(by: "v0.5.0")
+            XCTAssertEqual(UpdateAction.forRelease(manual: false, checks: true, autoInstall: false, skipped: skipped), expected)
+            XCTAssertEqual(UpdateAction.forRelease(manual: true, checks: true, autoInstall: false, skipped: skipped), .ask)
+            XCTAssertFalse(offer.isSuppressed(by: nil))
+        }
+    }
+
     func testOnlyAnOptedInScheduledCheckAuthorizesUnattendedInstallation() {
         for checks in [false, true] {
             for install in [false, true] {
