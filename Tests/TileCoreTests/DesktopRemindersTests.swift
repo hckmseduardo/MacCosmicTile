@@ -95,3 +95,44 @@ private func reopen(_ state: DesktopReminders, at now: Double, timerEnabled: Boo
     state.resetTimer()
     #expect(try reopen(state, at: later).countdown == .idle)
 }
+
+@Test func onlyExplicitConfirmationRecordsOneDrinkAcrossRelaunch() throws {
+    let old = #"{"countdown":{"idle":{}},"timerLength":0,"timerHidden":false,"timerAlert":false,"waterAlert":false}"#
+    var state = try JSONDecoder().decode(DesktopReminders.self, from: Data(old.utf8))
+    #expect(state.drinks.isEmpty)
+    let start = 1_800_000_000.0
+    state.setWaterInterval(60, at: start)
+    state.update(at: start + 60)
+    state.dismissWater()
+    let firstClick = Date(timeIntervalSince1970: start + 135)
+    state.confirmWater(at: firstClick, milliliters: 250)
+    #expect(state.drinks.isEmpty)
+
+    state.update(at: start + 120)
+    state.confirmWater(at: firstClick, milliliters: 250)
+    state.confirmWater(at: firstClick, milliliters: 400)
+    state = try reopen(state, at: start + 140)
+    #expect(!state.waterAlert && state.waterDue == start + 180)
+    state.update(at: start + 180)
+    state.confirmWater(at: Date(timeIntervalSince1970: start + 180), milliliters: 400)
+    #expect(state.drinks.map(\.milliliters) == [250, 400])
+    #expect(state.drinks.first?.confirmedAt == firstClick)
+}
+
+@Test func waterTotalsUseLocalCalendarDaysThroughDaylightSavingTime() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    func date(_ day: Int, _ hour: Int) throws -> Date {
+        try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)))
+    }
+    let now = try date(10, 1)
+    var state = DesktopReminders()
+    state.setWaterInterval(60, at: 0)
+    for (day, hour, ml) in [(3, 23, 100), (4, 0, 200), (9, 23, 300), (10, 0, 400)] {
+        let at = try date(day, hour)
+        state.update(at: at.timeIntervalSince1970)
+        state.confirmWater(at: at, milliliters: ml)
+    }
+    let totals = state.waterTotals(at: now, calendar: calendar)
+    #expect(totals.today == 400 && totals.week == 900 && totals.all == 1000)
+}

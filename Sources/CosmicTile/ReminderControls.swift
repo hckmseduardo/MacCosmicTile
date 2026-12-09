@@ -2,16 +2,17 @@ import AppKit
 import TileCore
 
 @MainActor final class ReminderControls {
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let launchTime = Date().timeIntervalSince1970
     private let origin = ContinuousClock.now
     private let stateKey = "reminders.session.v1"
     private var savedState = DesktopReminders()
-    private var state = DesktopReminders()
+    private(set) var state = DesktopReminders()
     private var ticker: Timer?
     private var timerPanel: NSPanel?
     private var timerAlert: NSPanel?
     private var waterAlert: NSPanel?
+    private let waterDetail = NSTextField(labelWithString: "")
     private let clock = NSTextField(labelWithString: "")
     private let status = NSTextField(labelWithString: "")
     private let progress = NSProgressIndicator()
@@ -21,6 +22,9 @@ import TileCore
     private(set) var waterEnabled = false
     private(set) var timerMinutes = 5
     private(set) var waterMinutes = 30
+    private(set) var servingML = 250
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
     private var now: Double {
         let elapsed = origin.duration(to: .now).components
@@ -45,6 +49,9 @@ import TileCore
         timerMinutes = savedMinutes("reminders.timerMinutes", fallback: 5)
         waterMinutes = savedMinutes("reminders.waterMinutes", fallback: 30)
         timerEnabled = defaults.bool(forKey: "reminders.timerEnabled")
+        if let stored = defaults.object(forKey: "reminders.waterServingML") as? Int {
+            servingML = min(5000, max(1, stored))
+        }
         waterEnabled = defaults.bool(forKey: "reminders.waterEnabled")
         if let data = defaults.data(forKey: stateKey),
            let session = try? JSONDecoder().decode(DesktopReminders.self, from: data) {
@@ -69,6 +76,12 @@ import TileCore
     }
 
     static func validMinutes(_ minutes: Int) -> Int { min(999, max(1, minutes)) }
+
+    func setServing(_ ml: Int) {
+        servingML = min(5000, max(1, ml))
+        defaults.set(servingML, forKey: "reminders.waterServingML")
+        waterDetail.stringValue = "Uma porção · \(servingML) mL"
+    }
 
     func setMinutes(timer: Int, water: Int) {
         timerMinutes = Self.validMinutes(timer)
@@ -143,18 +156,26 @@ import TileCore
             timerAction?.title = actionTitle
         }
         if state.timerAlert, timerAlert == nil {
-            timerAlert = makeAlert(title: "Tempo esgotado", detail: "A contagem regressiva terminou.",
-                                   color: .systemOrange, action: "OK") { [weak self] in
+            let ok = ActionButton("OK") { [weak self] in
                 self?.state.dismissTimer()
                 self?.refresh()
             }
+            timerAlert = makeAlert(title: "Tempo esgotado", detail: NSTextField(labelWithString: "A contagem regressiva terminou."),
+                                  color: .systemOrange, actions: [ok], escape: ok)
         }
         if state.waterAlert, waterAlert == nil {
-            waterAlert = makeAlert(title: "Hora de beber água", detail: "Faça uma pausa para se hidratar.",
-                                   color: .systemCyan, action: "Já bebi") { [weak self] in
+            waterDetail.stringValue = "Uma porção · \(servingML) mL"
+            let confirm = ActionButton("Já bebi") { [weak self] in
+                guard let self else { return }
+                state.confirmWater(at: Date(), milliliters: servingML)
+                refresh()
+            }
+            let skip = ActionButton("Pular") { [weak self] in
                 self?.state.dismissWater()
                 self?.refresh()
             }
+            waterAlert = makeAlert(title: "Hora de beber água", detail: waterDetail,
+                                  color: .systemCyan, actions: [confirm, skip], escape: skip)
         }
         refreshAlerts()
         onChange?()
@@ -232,17 +253,16 @@ import TileCore
         }
     }
 
-    private func makeAlert(title: String, detail: String, color: NSColor, action: String,
-                           dismiss: @escaping () -> Void) -> NSPanel {
+    private func makeAlert(title: String, detail: NSTextField, color: NSColor,
+                           actions: [ActionButton], escape: ActionButton) -> NSPanel {
         let heading = NSTextField(labelWithString: title)
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
         heading.textColor = color
-        let message = NSTextField(labelWithString: detail)
-        let button = ActionButton(action, operation: dismiss)
-        button.bezelStyle = .rounded
-        button.keyEquivalent = String(UnicodeScalar(27))
-        button.keyEquivalentModifierMask = []
-        let panel = makePanel(views: [heading, message, button], width: 325, height: 104)
+        for button in actions { button.bezelStyle = .rounded }
+        escape.keyEquivalent = String(UnicodeScalar(27))
+        escape.keyEquivalentModifierMask = []
+        let panel = makePanel(views: [heading, detail, NSStackView(views: actions)], width: 325, height: 104)
+        panel.title = title
         panel.setAccessibilityLabel(title)
         return panel
     }
@@ -284,6 +304,8 @@ import TileCore
     private let controls: ReminderControls
     private let timerMinutes = NSTextField()
     private let waterMinutes = NSTextField()
+    private let serving = NSTextField()
+    private var statistics: HydrationStatistics?
     private let nextWater = NSTextField(labelWithString: "")
     private var timerAction: ActionButton?
     private var reveal: ActionButton?
@@ -315,11 +337,18 @@ import TileCore
         show.bezelStyle = .rounded
         timerAction = action
         reveal = show
-        let duration = minutesRow("Duração em minutos", field: timerMinutes, value: controls.timerMinutes)
-        let interval = minutesRow("Intervalo em minutos", field: waterMinutes, value: controls.waterMinutes)
+        let duration = numberRow("Duração em minutos", field: timerMinutes, value: controls.timerMinutes)
+        let interval = numberRow("Intervalo em minutos", field: waterMinutes, value: controls.waterMinutes)
+        let amount = numberRow("Volume por confirmação (mL)", field: serving, value: controls.servingML)
+        let history = ActionButton("Estatísticas de hidratação…") { [weak self] in
+            guard let self else { return }
+            if statistics == nil { statistics = HydrationStatistics() }
+            statistics?.show(controls.state)
+        }
+        history.bezelStyle = .rounded
         for (section, views) in [
             (timer, [timerToggle, duration, NSStackView(views: [action, show])] as [NSView]),
-            (water, [waterToggle, interval, nextWater] as [NSView])
+            (water, [waterToggle, interval, amount, nextWater, history] as [NSView])
         ] {
             section.orientation = .vertical
             section.alignment = .leading
@@ -327,13 +356,24 @@ import TileCore
             for view in views { section.addArrangedSubview(view) }
         }
         nextWater.textColor = .secondaryLabelColor
+        NotificationCenter.default.addObserver(self, selector: #selector(calendarChanged),
+                                               name: .NSCalendarDayChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(calendarChanged),
+                                               name: .NSSystemTimeZoneDidChange, object: nil)
         controls.onChange = { [weak self] in self?.refreshStatus() }
         refreshStatus()
     }
 
-    func controlTextDidEndEditing(_ notification: Notification) { commitMinutes() }
+    @objc private func calendarChanged() { statistics?.refresh(controls.state, force: true) }
 
-    private func minutesRow(_ title: String, field: NSTextField, value: Int) -> NSStackView {
+    func controlTextDidEndEditing(_ notification: Notification) {
+        if notification.object as? NSTextField === serving {
+            controls.setServing(Int(serving.stringValue) ?? controls.servingML)
+            serving.integerValue = controls.servingML
+        } else { commitMinutes() }
+    }
+
+    private func numberRow(_ title: String, field: NSTextField, value: Int) -> NSStackView {
         field.delegate = self
         field.integerValue = value
         field.setAccessibilityLabel(title)
@@ -353,6 +393,7 @@ import TileCore
         timerAction?.title = controls.actionTitle
         timerAction?.isEnabled = controls.timerEnabled
         reveal?.isEnabled = controls.timerEnabled
+        statistics?.refresh(controls.state)
         let status = controls.waterStatus
         if nextWater.stringValue != status { nextWater.stringValue = status }
     }

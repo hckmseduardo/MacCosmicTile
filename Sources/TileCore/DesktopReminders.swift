@@ -1,3 +1,5 @@
+import Foundation
+
 /// Deadlines use seconds since the Unix epoch so they can be restored after reboot.
 public struct DesktopReminders: Codable, Equatable {
     public enum Countdown: Codable, Equatable {
@@ -12,6 +14,28 @@ public struct DesktopReminders: Codable, Equatable {
     public private(set) var lastWaterNotification: Double?
     public private(set) var waterDue: Double?
     private var waterInterval: Double?
+
+    public struct Drink: Codable, Equatable {
+        public let confirmedAt: Date
+        public let milliliters: Int
+    }
+
+    // Earlier reminder snapshots have no drink history.
+    private var recordedDrinks: [Drink]?
+    public var drinks: [Drink] { recordedDrinks ?? [] }
+
+    public func waterTotals(at date: Date, calendar: Calendar = .current) -> (today: Int, week: Int, all: Int) {
+        let today = calendar.startOfDay(for: date)
+        let week = calendar.date(byAdding: .day, value: -6, to: today)!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        var totals = (today: 0, week: 0, all: 0)
+        for drink in drinks {
+            totals.all += drink.milliliters
+            if (week..<tomorrow).contains(drink.confirmedAt) { totals.week += drink.milliliters }
+            if (today..<tomorrow).contains(drink.confirmedAt) { totals.today += drink.milliliters }
+        }
+        return totals
+    }
 
     public init() {}
 
@@ -78,6 +102,13 @@ public struct DesktopReminders: Codable, Equatable {
     }
 
     public mutating func dismissTimer() { timerAlert = false }
+    public mutating func confirmWater(at date: Date, milliliters: Int) {
+        guard waterAlert, (1...5000).contains(milliliters) else { return }
+        if recordedDrinks == nil { recordedDrinks = [] }
+        recordedDrinks?.append(Drink(confirmedAt: date, milliliters: milliliters))
+        dismissWater()
+    }
+
     public mutating func dismissWater() { waterAlert = false }
 
     private mutating func finishTimer() {
