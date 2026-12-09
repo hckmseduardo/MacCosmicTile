@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8
+
+- Choose **Already drank** to record the time and serving size, or **Skip** to dismiss a hydration reminder. View your local history and totals for today, the last seven days and all time in Hydration statistics. Each logged drink keeps its original volume.
+
 ## 0.4.7
 
 - Schedule the daily check from the last saved check, including after wake. Update offers distinguish skipping a release from deferring it until the next check.
