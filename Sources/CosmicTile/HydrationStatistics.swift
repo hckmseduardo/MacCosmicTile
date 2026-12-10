@@ -70,9 +70,9 @@ private struct HydrationChart: View {
     let today: Date
     let calendar: Calendar
     @State private var period = HydrationPeriod.day
-    @State private var selection: Date?
+    @State private var selection = Calendar.current.startOfDay(for: Date())
 
-    private var date: Date { min(selection ?? today, today) }
+    private var date: Date { min(selection, today) }
     private var range: Range<Date> { period.interval(containing: date, calendar: calendar) }
 
     private func label(for index: Int) -> String {
@@ -83,10 +83,6 @@ private struct HydrationChart: View {
 
     private func dateLabel(_ date: Date) -> String {
         date.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "pt_BR")))
-    }
-
-    private func select(_ date: Date) {
-        selection = calendar.isDate(date, inSameDayAs: today) ? nil : date
     }
 
     var body: some View {
@@ -101,16 +97,16 @@ private struct HydrationChart: View {
                 Text("Mês").tag(HydrationPeriod.month)
             }.pickerStyle(.segmented).labelsHidden()
             HStack {
-                Button { select(calendar.date(byAdding: .day, value: -1, to: range.lowerBound)!) } label: {
+                Button { selection = calendar.date(byAdding: .day, value: -1, to: range.lowerBound)! } label: {
                     Image(systemName: "chevron.left")
                 }.accessibilityLabel("Período anterior")
-                DatePicker("Data do histórico", selection: Binding(get: { date }, set: select),
+                DatePicker("Data do histórico", selection: $selection,
                            in: ...today, displayedComponents: .date)
                     .labelsHidden().datePickerStyle(.compact)
-                Button { select(min(range.upperBound, today)) } label: {
+                Button { selection = period.interval(containing: today, calendar: calendar).contains(range.upperBound) ? today : range.upperBound } label: {
                     Image(systemName: "chevron.right")
                 }.disabled(range.contains(today)).accessibilityLabel("Próximo período")
-                Button("Hoje") { selection = nil }
+                Button("Hoje") { selection = today }
             }
             HStack {
                 Text(caption)
@@ -135,6 +131,9 @@ private struct HydrationChart: View {
             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
             .chartYAxisLabel("mL")
             .overlay { if total == 0 { Text("Nenhuma confirmação neste período").foregroundStyle(.secondary) } }
+        }
+        .onChange(of: today) { previousDay, newDay in
+            if selection >= previousDay || selection > newDay { selection = newDay }
         }
         .environment(\.locale, Locale(identifier: "pt_BR"))
         .environment(\.calendar, calendar)
