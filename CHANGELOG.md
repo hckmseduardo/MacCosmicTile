@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+
+- Open **Hydration statistics** to see how much water you logged. The day view shows milliliters by hour. The week and month views show daily totals. Choose a date in the calendar or use the arrows to browse earlier periods. **Today** returns to the current period.
+
 ## 0.4.8
 
 - Choose **Already drank** to record the time and serving size, or **Skip** to dismiss a hydration reminder. View your local history and totals for today, the last seven days and all time in Hydration statistics. Each logged drink keeps its original volume.

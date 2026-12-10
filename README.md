@@ -78,7 +78,7 @@ In **Ajustes → Geral**, turn on **Abrir ao iniciar sessão** to open CosmicTil
 
 ### Floating timer and water reminders
 
-Open **Temporizador e hidratação…** from the menu bar. Enable each option separately and enter the duration or reminder interval in minutes. The floating timer can be dragged, paused, reset, or hidden while it runs. An orange alert appears when it ends. The blue water reminder offers **Já bebi** to record the time and serving volume (initially 250 mL), and **Pular** to dismiss it. Both keep the next reminder on schedule. In hydration settings, choose **Estatísticas de hidratação…** to see the local confirmation history and totals for today, the last seven calendar days, and all time.
+Open **Temporizador e hidratação…** from the menu bar. Enable each option separately and enter the duration or reminder interval in minutes. The floating timer can be dragged, paused, reset, or hidden while it runs. An orange alert appears when it ends. The blue water reminder offers **Já bebi** to record the time and serving volume (initially 250 mL), and **Pular** to dismiss it. Both keep the next reminder on schedule. In hydration settings, choose **Estatísticas de hidratação…** to see the local confirmation history and totals for today, the last seven calendar days, and all time. Switch the chart between day (by hour), week (Monday to Sunday) and month (by day). Use the date picker or arrows to browse earlier periods.
 
 Reopening CosmicTile after quitting or rebooting counts the time spent away. A paused timer stays paused. If the timer finished or a water reminder was missed, its alert appears on reopening. Missed water reminders produce one alert, and the next one keeps its original schedule.
 

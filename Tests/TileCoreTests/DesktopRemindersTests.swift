@@ -136,3 +136,25 @@ private func reopen(_ state: DesktopReminders, at now: Double, timerEnabled: Boo
     let totals = state.waterTotals(at: now, calendar: calendar)
     #expect(totals.today == 400 && totals.week == 900 && totals.all == 1000)
 }
+
+@Test func hydrationChartsUseCalendarPeriodsAndRecordedVolumes() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let iso = ISO8601DateFormatter()
+    func date(_ text: String) -> Date { iso.date(from: text)! }
+    var state = DesktopReminders()
+    for (text, ml) in [("2024-02-29T05:00:00Z", 200), ("2024-03-01T05:00:00Z", 100),
+                       ("2024-11-03T05:30:00Z", 250), ("2024-11-03T06:30:00Z", 350)] {
+        state.setWaterInterval(60, at: 0)
+        state.update(at: date(text).timeIntervalSince1970)
+        state.confirmWater(at: date(text), milliliters: ml)
+    }
+    let month = HydrationPeriod.month.interval(containing: date("2024-02-15T12:00:00Z"), calendar: calendar)
+    let totals = HydrationPeriod.month.buckets(for: state.drinks, in: month, calendar: calendar)
+    #expect(totals.count == 29 && totals.last == 200 && totals.reduce(0, +) == 200)
+    let week = HydrationPeriod.week.interval(containing: month.upperBound, calendar: calendar)
+    #expect(HydrationPeriod.week.buckets(for: state.drinks, in: week, calendar: calendar) == [0, 0, 0, 200, 100, 0, 0])
+    let day = HydrationPeriod.day.interval(containing: date("2024-11-03T18:00:00Z"), calendar: calendar)
+    let hours = HydrationPeriod.day.buckets(for: state.drinks, in: day, calendar: calendar)
+    #expect(hours.count == 24 && hours[1] == 600 && hours.reduce(0, +) == 600)
+}
