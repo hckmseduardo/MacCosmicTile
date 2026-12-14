@@ -343,7 +343,7 @@ import TileCore
         let history = ActionButton("Estatísticas de hidratação…") { [weak self] in
             guard let self else { return }
             if statistics == nil { statistics = HydrationStatistics() }
-            statistics?.show(controls.state)
+            statistics?.show(controls.state, on: water.window?.screen)
         }
         history.bezelStyle = .rounded
         for (section, views) in [
