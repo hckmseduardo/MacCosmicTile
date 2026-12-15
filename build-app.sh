@@ -18,7 +18,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>CosmicTile.icns</string>
 <key>CFBundleDisplayName</key><string>CosmicTile</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.11</string>
+<key>CFBundleShortVersionString</key><string>0.4.12</string>
 <key>CFBundleVersion</key><string>16</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
