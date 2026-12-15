@@ -65,8 +65,7 @@ public struct DesktopReminders: Codable, Equatable {
         return id
     }
 
-    @discardableResult
-    public mutating func restore(legacyTimerMinutes: Int?, waterInterval interval: Double?, at now: Double) -> [URL] {
+    public mutating func restore(legacyTimerMinutes: Int?, waterInterval interval: Double?, at now: Double) {
         if let legacyTimerMinutes, let legacyTimer {
             var timer = ReminderTimer(id: 1, minutes: legacyTimerMinutes)
             timer.countdown = legacyTimer.countdown
@@ -78,7 +77,7 @@ public struct DesktopReminders: Codable, Equatable {
         for index in timers.indices { timers[index].restore(at: now) }
         setWaterInterval(interval, at: now)
         waterDue = interval.map { min(waterDue ?? now + $0, now + $0) }
-        return update(at: now)
+        update(at: now)
     }
 
     public mutating func setWaterInterval(_ interval: Double?, at now: Double) {
@@ -88,19 +87,14 @@ public struct DesktopReminders: Codable, Equatable {
         waterAlert = false
     }
 
-    @discardableResult
-    public mutating func update(at now: Double) -> [URL] {
-        var links: [URL] = []
-        for index in timers.indices {
-            if timers[index].finishIfDue(at: now), let link = timers[index].url { links.append(link) }
-        }
+    public mutating func update(at now: Double) {
+        for index in timers.indices { timers[index].finishIfDue(at: now) }
         if let due = waterDue, let interval = waterInterval, now >= due {
             waterAlert = true
             lastWaterNotification = now
             // Missed intervals produce one alert and maintain the original cadence.
             waterDue = now + interval - (now - due).truncatingRemainder(dividingBy: interval)
         }
-        return links
     }
 
     public mutating func confirmWater(at date: Date, milliliters: Int) {

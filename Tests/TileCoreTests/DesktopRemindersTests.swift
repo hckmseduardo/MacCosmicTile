@@ -6,7 +6,7 @@ private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
     try JSONDecoder().decode(DesktopReminders.self, from: JSONEncoder().encode(state))
 }
 
-@Test func timersFinishIndependentlyAndOpenEachLinkOnce() throws {
+@Test func timersFinishIndependentlyAndOfferTheirOwnLinks() throws {
     let start = 1_800_000_000.0
     var state = DesktopReminders()
     state.addTimer(minutes: 1)
@@ -20,30 +20,34 @@ private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
     }
     state.timers[1].toggle(at: start + 15)
 
-    let firstFinish = state.update(at: start + 60)
-    #expect(firstFinish.map(\.absoluteString) == [links[0]])
+    #expect(state.timers.allSatisfy { $0.completionURL == nil })
+    state.update(at: start + 60)
+    #expect(state.timers.map { $0.completionURL?.absoluteString } == [links[0], nil, nil])
     #expect(state.timers.map(\.hidden) == [false, true, true])
     #expect(state.timers[0].countdown == .finished)
     #expect(state.timers[1].countdown == .paused(remaining: 105))
 
     state.timers[0].hidden = true
     state = try decode(state)
-    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: nil, at: start + 700).isEmpty)
+    state.restore(legacyTimerMinutes: nil, waterInterval: nil, at: start + 700)
     #expect(state.timers.map(\.hidden) == [true, true, false])
     #expect(state.timers[2].countdown == .finished)
+    #expect(state.timers[2].completionURL == nil)
     #expect(state.timers[1].remaining(at: start + 700) == 105)
     state.timers[1].toggle(at: start + 700)
-    #expect(state.update(at: start + 805).map(\.absoluteString) == [links[1]])
-    #expect(state.update(at: start + 900).isEmpty)
+    state.update(at: start + 805)
+    #expect(state.timers[1].completionURL?.absoluteString == links[1])
 
     state.timers[0].toggle(at: start + 900)
     state.timers[1].reset()
-    #expect(state.update(at: start + 960).map(\.absoluteString) == [links[0]])
+    #expect(state.timers.allSatisfy { $0.completionURL == nil })
+    state.update(at: start + 960)
+    #expect(state.timers[0].completionURL?.absoluteString == links[0])
     #expect(state.timers[1].countdown == .idle)
     #expect(state.timers[1].link == links[1])
 }
 
-@Test func relaunchOpensAnOverdueLinkOnceAndPreservesTheWaterSchedule() throws {
+@Test func relaunchShowsAnOverdueTimerWithItsLinkAndPreservesTheWaterSchedule() throws {
     let start = 1_800_000_000.0
     var state = DesktopReminders()
     state.setWaterInterval(60, at: start)
@@ -52,18 +56,20 @@ private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
     state.timers[0].toggle(at: start)
     state.timers[0].hidden = true
     state = try decode(state)
-    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: start + 90).isEmpty)
+    state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: start + 90)
     #expect(state.timers[0].remaining(at: start + 90) == 30)
     #expect(state.timers[0].hidden && state.waterAlert)
     #expect(state.waterDue == start + 120)
     state.dismissWater()
     state = try decode(state)
     let overdue = start + 6090
-    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue).count == 1)
+    state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue)
     #expect(!state.timers[0].hidden && state.waterAlert && state.timers[0].countdown == .finished)
+    #expect(state.timers[0].completionURL?.absoluteString == state.timers[0].link)
     #expect(state.waterDue == overdue + 30 && state.lastWaterNotification == overdue)
     state = try decode(state)
-    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue).isEmpty)
+    state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue)
+    #expect(state.timers[0].completionURL?.absoluteString == state.timers[0].link)
     state.setWaterInterval(nil, at: overdue)
     #expect(state.waterDue == nil && !state.waterAlert && state.timers[0].countdown == .finished)
 }

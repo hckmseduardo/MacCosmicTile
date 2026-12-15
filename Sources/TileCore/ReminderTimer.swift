@@ -11,7 +11,7 @@ public struct ReminderTimer: Codable, Equatable {
     public internal(set) var length: Double = 0
     public var hidden = false
     public var link = ""
-    public var url: URL? { Self.webURL(link) }
+    public var completionURL: URL? { countdown == .finished ? Self.webURL(link) : nil }
 
     public init(id: Int, minutes: Int) {
         self.id = id
@@ -64,10 +64,9 @@ public struct ReminderTimer: Codable, Equatable {
         length = 0
     }
 
-    mutating func finishIfDue(at now: Double) -> Bool {
-        guard case .running(let deadline) = countdown, now >= deadline else { return false }
+    mutating func finishIfDue(at now: Double) {
+        guard case .running(let deadline) = countdown, now >= deadline else { return }
         countdown = .finished
         hidden = false
-        return true
     }
 }

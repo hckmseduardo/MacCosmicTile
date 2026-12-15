@@ -46,9 +46,8 @@ import TileCore
             // Earlier versions could enable an idle timer without saving a session.
             state.addTimer(minutes: legacyMinutes)
         }
-        let links = state.restore(legacyTimerMinutes: legacyMinutes, waterInterval: waterInterval, at: now)
+        state.restore(legacyTimerMinutes: legacyMinutes, waterInterval: waterInterval, at: now)
         updateTicker()
-        for link in links { NSWorkspace.shared.open(link) }
     }
 
     func stop() {
@@ -146,7 +145,7 @@ import TileCore
 
     private func refresh() {
         let current = now
-        let links = state.update(at: current)
+        state.update(at: current)
         if state != savedState, let data = try? JSONEncoder().encode(state) {
             defaults.set(data, forKey: stateKey)
             savedState = state
@@ -186,7 +185,6 @@ import TileCore
         }
         refreshAlerts()
         onChange?()
-        for link in links { NSWorkspace.shared.open(link) }
     }
 
     private func position(_ panel: NSPanel) {

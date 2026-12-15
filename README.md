@@ -80,11 +80,11 @@ In **Ajustes → Geral**, turn on **Abrir ao iniciar sessão** to open CosmicTil
 
 Open **Temporizador e hidratação…** from the menu bar and choose **Novo temporizador** for each countdown you need. Set its duration in minutes and click **Iniciar** on the floating card. You can drag, pause, reset, or hide each card independently. Choose a timer in settings to show or remove it. A hidden timer comes back in orange when it reaches zero.
 
-Use **URL ao terminar** to open an optional HTTP or HTTPS link in your default browser. Switch to the browser tab first, then click **Usar página atual** on the timer card. Page capture uses macOS Accessibility and depends on the browser. You can also paste the URL.
+In **URL ao terminar**, paste an optional HTTP or HTTPS link, or switch to your browser tab and click **Usar página atual** on the timer card. Page capture uses macOS Accessibility and depends on the browser. When the timer finishes, click **Abrir link** on its card to open the page in your default browser.
 
 Enable the blue water reminder and set its interval in minutes. **Já bebi** records the time and serving volume (initially 250 mL), and **Pular** dismisses it. Both keep the next reminder on schedule. In **Estatísticas de hidratação…**, see your local history and totals for today, the last seven calendar days, and all time. Switch the chart between day, week, and month, and use the date picker or arrows to browse earlier periods.
 
-Running timers count the time spent away when you reopen CosmicTile after quitting or rebooting. Paused timers stay paused. If a timer ended while the app was closed, its card appears and its link opens when the app reopens. Missed water reminders produce one alert, and the next one keeps its original schedule.
+Running timers count the time spent away when you reopen CosmicTile after quitting or rebooting. Paused timers stay paused. If a timer ended while the app was closed, its card appears on relaunch with **Abrir link** if a valid URL was saved. Missed water reminders produce one alert, and the next one keeps its original schedule.
 
 ### Choose which monitors tile
 

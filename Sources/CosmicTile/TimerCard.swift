@@ -41,6 +41,7 @@ import TileCore
     private let link = NSTextField()
     private let progress = NSProgressIndicator()
     private var action: ActionButton!
+    private var openLink: ActionButton!
     private var displayedCountdown: ReminderTimer.Countdown?
     private(set) var panel: ReminderPanel!
 
@@ -61,6 +62,13 @@ import TileCore
         clock.font = .monospacedDigitSystemFont(ofSize: 40, weight: .semibold)
         clock.setAccessibilityLabel("Tempo restante")
         status.textColor = .secondaryLabelColor
+        openLink = ActionButton("Abrir link") { [weak self] in
+            guard let self,
+                  let url = self.controls?.state.timers.first(where: { $0.id == id })?.completionURL else { return }
+            NSWorkspace.shared.open(url)
+        }
+        openLink.isHidden = true
+        let completion = NSStackView(views: [status, openLink])
         progress.isIndeterminate = false
         progress.maxValue = 1
         progress.controlSize = .small
@@ -85,11 +93,11 @@ import TileCore
         link.setAccessibilityLabel(label.stringValue)
         link.widthAnchor.constraint(equalToConstant: 168).isActive = true
         let capture = ActionButton("Usar página atual") { [weak self] in self?.capturePage() }
-        for button in [hide, action!, reset, capture] { button.bezelStyle = .rounded }
+        for button in [hide, action!, reset, capture, openLink!] { button.bezelStyle = .rounded }
         feedback.font = .systemFont(ofSize: 11)
         feedback.textColor = .systemOrange
         feedback.isHidden = true
-        panel = ReminderPanel(views: [header, clock, progress, status, duration, label,
+        panel = ReminderPanel(views: [header, clock, progress, completion, duration, label,
                                      NSStackView(views: [link, capture]), feedback], width: 354, height: 258)
         header.widthAnchor.constraint(equalToConstant: 322).isActive = true
         progress.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
@@ -115,6 +123,7 @@ import TileCore
         }
         action.title = title
         status.stringValue = description
+        openLink.isHidden = timer.completionURL == nil
         return justFinished
     }
 
