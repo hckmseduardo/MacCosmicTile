@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.12
+
+- Edit **Nome** to name each countdown. The name is saved and appears on the card and in the timer list.
+- When the countdown finishes, the card comes forward with an amber border and a highlighted completion banner. If a URL is saved, click **Abrir link** on the finished card to open it.
+
 ## 0.4.11
 
 - Run multiple countdowns and hide each card independently. A hidden card reappears when its countdown finishes, even if CosmicTile was closed and is reopened after the deadline.

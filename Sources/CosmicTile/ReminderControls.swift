@@ -292,6 +292,7 @@ import TileCore
             controls.removeTimer(id)
         }
         timerList.setAccessibilityLabel("Temporizadores")
+        timerList.widthAnchor.constraint(equalToConstant: 172).isActive = true
         for button in [add, show, delete] { button.bezelStyle = .rounded }
         reveal = show
         remove = delete
@@ -350,11 +351,15 @@ import TileCore
             let selection = timerList.selectedItem?.tag
             timerList.removeAllItems()
             for id in ids {
-                timerList.addItem(withTitle: "Temporizador \(id)")
+                timerList.addItem(withTitle: String(id))
                 timerList.lastItem?.tag = id
             }
             if let selection { timerList.selectItem(withTag: selection) }
             timerIDs = ids
+        }
+        for (item, timer) in zip(timerList.itemArray, controls.state.timers) where item.title != timer.displayName {
+            item.title = timer.displayName
+            if item == timerList.selectedItem { timerList.synchronizeTitleAndSelectedItem() }
         }
         timerList.isHidden = ids.isEmpty
         reveal?.isHidden = ids.isEmpty

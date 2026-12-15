@@ -1,6 +1,10 @@
 import AppKit
 import TileCore
 
+extension ReminderTimer {
+    var displayName: String { name ?? "Temporizador \(id)" }
+}
+
 @MainActor final class ReminderPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
@@ -36,7 +40,9 @@ import TileCore
     private let heading: NSTextField
     private let clock = NSTextField(labelWithString: "")
     private let status = NSTextField(labelWithString: "")
+    private let completion = NSStackView()
     private let feedback = NSTextField(labelWithString: "")
+    private let name = NSTextField()
     private let minutes = NSTextField()
     private let link = NSTextField()
     private let progress = NSProgressIndicator()
@@ -48,7 +54,7 @@ import TileCore
     init(timer: ReminderTimer, controls: ReminderControls) {
         id = timer.id
         self.controls = controls
-        heading = NSTextField(labelWithString: "Temporizador \(timer.id)")
+        heading = NSTextField(labelWithString: timer.displayName)
         super.init()
         let hide = ActionButton("Ocultar") { [weak self] in
             guard let self else { return }
@@ -57,6 +63,8 @@ import TileCore
         hide.keyEquivalent = String(UnicodeScalar(27))
         hide.keyEquivalentModifierMask = []
         heading.font = .systemFont(ofSize: 14, weight: .semibold)
+        heading.lineBreakMode = .byTruncatingTail
+        heading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let header = NSStackView(views: [heading, hide])
         header.distribution = .equalSpacing
         clock.font = .monospacedDigitSystemFont(ofSize: 40, weight: .semibold)
@@ -68,7 +76,14 @@ import TileCore
             NSWorkspace.shared.open(url)
         }
         openLink.isHidden = true
-        let completion = NSStackView(views: [status, openLink])
+        completion.addArrangedSubview(status)
+        completion.addArrangedSubview(openLink)
+        completion.orientation = .horizontal
+        completion.alignment = .centerY
+        completion.distribution = .equalSpacing
+        completion.edgeInsets = NSEdgeInsets(top: 2, left: 8, bottom: 2, right: 8)
+        completion.wantsLayer = true
+        completion.layer?.cornerRadius = 6
         progress.isIndeterminate = false
         progress.maxValue = 1
         progress.controlSize = .small
@@ -81,6 +96,15 @@ import TileCore
             guard let self else { return }
             self.controls?.changeTimer(id) { $0.reset() }
         }
+        name.stringValue = timer.name ?? ""
+        name.placeholderString = "Temporizador \(timer.id)"
+        name.cell?.usesSingleLineMode = true
+        name.delegate = self
+        name.setAccessibilityLabel("Nome do temporizador")
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let nameLabel = NSTextField(labelWithString: "Nome")
+        nameLabel.setContentHuggingPriority(.required, for: .horizontal)
+        let nameRow = NSStackView(views: [nameLabel, name])
         minutes.integerValue = timer.minutes
         minutes.delegate = self
         minutes.setAccessibilityLabel("Duração em minutos")
@@ -97,10 +121,15 @@ import TileCore
         feedback.font = .systemFont(ofSize: 11)
         feedback.textColor = .systemOrange
         feedback.isHidden = true
-        panel = ReminderPanel(views: [header, clock, progress, completion, duration, label,
-                                     NSStackView(views: [link, capture]), feedback], width: 354, height: 258)
+        panel = ReminderPanel(views: [header, clock, progress, completion, nameRow, duration, label,
+                                     NSStackView(views: [link, capture]), feedback], width: 354, height: 290)
         header.widthAnchor.constraint(equalToConstant: 322).isActive = true
         progress.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
+        completion.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
+        completion.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        nameRow.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
+        panel.contentView?.wantsLayer = true
+        panel.contentView?.layer?.borderColor = NSColor.systemOrange.cgColor
         panel.isMovableByWindowBackground = true
         panel.title = heading.stringValue
         panel.setAccessibilityLabel(heading.stringValue)
@@ -110,7 +139,20 @@ import TileCore
         let remaining = timer.remaining(at: now)
         let finished = timer.countdown == .finished
         let justFinished = finished && displayedCountdown != .finished
+        if finished != (displayedCountdown == .finished) {
+            completion.layer?.backgroundColor = finished
+                ? NSColor(srgbRed: 0.30, green: 0.17, blue: 0.07, alpha: 1).cgColor : nil
+            panel.contentView?.layer?.borderWidth = finished ? 3 : 0
+            status.font = .systemFont(ofSize: finished ? 14 : 13, weight: finished ? .bold : .regular)
+            status.textColor = finished ? .systemOrange : .secondaryLabelColor
+        }
         displayedCountdown = timer.countdown
+        let displayName = timer.displayName
+        if panel.title != displayName {
+            heading.stringValue = displayName
+            panel.title = displayName
+            panel.setAccessibilityLabel(displayName)
+        }
         clock.stringValue = ReminderControls.clockText(remaining)
         heading.textColor = finished ? .systemOrange : .systemCyan
         clock.textColor = heading.textColor
@@ -128,14 +170,21 @@ import TileCore
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        guard notification.object as? NSTextField === link else { return }
-        let text = link.currentEditor()?.string ?? link.stringValue
-        updateLink(text)
+        guard let field = notification.object as? NSTextField else { return }
+        let text = field.currentEditor()?.string ?? field.stringValue
+        if field === name {
+            let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            controls?.changeTimer(id) { $0.name = value.isEmpty ? nil : value }
+        } else if field === link {
+            updateLink(text)
+        }
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
         if notification.object as? NSTextField === minutes {
             commitMinutes()
+        } else if notification.object as? NSTextField === name {
+            name.stringValue = controls?.state.timers.first { $0.id == id }?.name ?? ""
         } else if notification.object as? NSTextField === link {
             updateLink(link.stringValue)
         }

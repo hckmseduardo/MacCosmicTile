@@ -6,6 +6,7 @@ public struct ReminderTimer: Codable, Equatable {
     }
 
     public let id: Int
+    public var name: String?
     public var minutes: Int
     public internal(set) var countdown = Countdown.idle
     public internal(set) var length: Double = 0
