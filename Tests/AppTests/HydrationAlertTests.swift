@@ -4,7 +4,7 @@ import XCTest
 @testable import CosmicTile
 
 final class HydrationAlertTests: XCTestCase {
-    @MainActor func testAlertButtonsPersistOnlyExplicitDrinks() throws {
+    @MainActor func testAlertButtonsPersistOnlyExplicitDrinksAndShowTodaysTotal() throws {
         let suite = "HydrationAlertTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -20,11 +20,10 @@ final class HydrationAlertTests: XCTestCase {
         controls.start()
         defer { controls.stop() }
         let panel = try XCTUnwrap(app.windows.first { $0.title == "Hora de beber água" })
-        func buttons(in view: NSView) -> [NSButton] {
-            if let button = view as? NSButton { return [button] }
-            return view.subviews.flatMap { buttons(in: $0) }
+        func views(in view: NSView) -> [NSView] {
+            [view] + view.subviews.flatMap { views(in: $0) }
         }
-        let actions = buttons(in: try XCTUnwrap(panel.contentView))
+        let actions = views(in: try XCTUnwrap(panel.contentView)).compactMap { $0 as? NSButton }
         let skip = try XCTUnwrap(actions.first { $0.title == "Pular" })
         let confirm = try XCTUnwrap(actions.first { $0.title == "Já bebi" })
         XCTAssertEqual(skip.keyEquivalent, String(UnicodeScalar(27)))
@@ -34,7 +33,18 @@ final class HydrationAlertTests: XCTestCase {
         controls.setServing(375)
         controls.stop()
 
-        // Restore the same pending fixture and exercise the other button on relaunch.
+        // Restore a pending alert with a previously logged drink on each side of midnight.
+        let now = Date()
+        let today = Calendar.current.startOfDay(for: now)
+        let yesterday = today.addingTimeInterval(-60)
+        session.setWaterInterval(nil, at: yesterday.timeIntervalSince1970)
+        session.setWaterInterval(60, at: yesterday.timeIntervalSince1970 - 60)
+        session.update(at: yesterday.timeIntervalSince1970)
+        session.confirmWater(at: yesterday, milliliters: 500)
+        session.update(at: today.timeIntervalSince1970)
+        session.confirmWater(at: today, milliliters: 250)
+        session.setWaterInterval(nil, at: now.timeIntervalSince1970)
+        session.setWaterInterval(60, at: now.timeIntervalSince1970 - 61)
         defaults.set(try JSONEncoder().encode(session), forKey: key)
         controls.start()
         XCTAssertTrue(controls.state.waterAlert)
@@ -42,6 +52,17 @@ final class HydrationAlertTests: XCTestCase {
         confirm.performClick(nil)
         let saved = try JSONDecoder().decode(DesktopReminders.self, from: XCTUnwrap(defaults.data(forKey: key)))
         XCTAssertFalse(saved.waterAlert)
-        XCTAssertEqual(saved.drinks.map(\.milliliters), [375])
+        XCTAssertEqual(saved.drinks.map(\.milliliters), [500, 250, 375])
+
+        let confirmation = try XCTUnwrap(app.windows.first { $0.title == "Parabéns!" })
+        XCTAssertFalse(panel.isVisible)
+        XCTAssertTrue(confirmation.isVisible)
+        let content = views(in: try XCTUnwrap(confirmation.contentView))
+        let labels = content.compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertTrue(labels.contains("Você já bebeu 625 mL de água hoje."))
+        let close = try XCTUnwrap(content.compactMap { $0 as? NSButton }.first { $0.title == "Fechar" })
+        close.performClick(nil)
+        XCTAssertFalse(confirmation.isVisible)
+        XCTAssertEqual(controls.state.drinks, saved.drinks)
     }
 }
