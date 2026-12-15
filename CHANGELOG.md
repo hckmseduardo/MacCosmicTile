@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.13
+
+- Click **Já bebi** to log one serving and see a congratulatory message with the total water logged today in milliliters.
+
 ## 0.4.12
 
 - Edit **Nome** to name each countdown. The name is saved and appears on the card and in the timer list.
