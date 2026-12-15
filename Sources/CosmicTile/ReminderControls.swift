@@ -9,18 +9,12 @@ import TileCore
     private var savedState = DesktopReminders()
     private(set) var state = DesktopReminders()
     private var ticker: Timer?
-    private var timerPanel: NSPanel?
-    private var timerAlert: NSPanel?
+    private var timerCards: [Int: TimerCard] = [:]
+    private var browserTarget: NSRunningApplication?
     private var waterAlert: NSPanel?
     private let waterDetail = NSTextField(labelWithString: "")
-    private let clock = NSTextField(labelWithString: "")
-    private let status = NSTextField(labelWithString: "")
-    private let progress = NSProgressIndicator()
-    private var timerAction: ActionButton?
     var onChange: (() -> Void)?
-    private(set) var timerEnabled = false
     private(set) var waterEnabled = false
-    private(set) var timerMinutes = 5
     private(set) var waterMinutes = 30
     private(set) var servingML = 250
 
@@ -30,44 +24,37 @@ import TileCore
         let elapsed = origin.duration(to: .now).components
         return launchTime + Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
     }
-    private var timerDuration: Double { Double(timerMinutes * 60) }
     private var waterInterval: Double? { waterEnabled ? Double(waterMinutes * 60) : nil }
-    var actionTitle: String {
-        switch state.countdown {
-        case .idle: "Iniciar"
-        case .running: "Pausar"
-        case .paused: "Retomar"
-        case .finished: "Reiniciar"
-        }
-    }
     var waterStatus: String {
         guard let deadline = state.waterDue else { return "Desativado" }
         return "Próximo lembrete em \(Self.clockText(deadline - now))"
     }
 
     func start() {
-        timerMinutes = savedMinutes("reminders.timerMinutes", fallback: 5)
         waterMinutes = savedMinutes("reminders.waterMinutes", fallback: 30)
-        timerEnabled = defaults.bool(forKey: "reminders.timerEnabled")
         if let stored = defaults.object(forKey: "reminders.waterServingML") as? Int {
             servingML = min(5000, max(1, stored))
         }
         waterEnabled = defaults.bool(forKey: "reminders.waterEnabled")
+        let legacyMinutes = defaults.bool(forKey: "reminders.timerEnabled")
+            ? savedMinutes("reminders.timerMinutes", fallback: 5) : nil
         if let data = defaults.data(forKey: stateKey),
            let session = try? JSONDecoder().decode(DesktopReminders.self, from: data) {
             state = session
             savedState = session
+        } else if let legacyMinutes {
+            // Earlier versions could enable an idle timer without saving a session.
+            state.addTimer(minutes: legacyMinutes)
         }
-        state.restore(timerEnabled: timerEnabled, waterInterval: waterInterval, at: now)
-        if timerEnabled && !state.timerHidden { showTimer() }
+        let links = state.restore(legacyTimerMinutes: legacyMinutes, waterInterval: waterInterval, at: now)
         updateTicker()
+        for link in links { NSWorkspace.shared.open(link) }
     }
 
     func stop() {
         ticker?.invalidate()
         ticker = nil
-        timerPanel?.orderOut(nil)
-        timerAlert?.orderOut(nil)
+        for card in timerCards.values { card.panel.orderOut(nil) }
         waterAlert?.orderOut(nil)
     }
 
@@ -83,22 +70,10 @@ import TileCore
         waterDetail.stringValue = "Uma porção · \(servingML) mL"
     }
 
-    func setMinutes(timer: Int, water: Int) {
-        timerMinutes = Self.validMinutes(timer)
-        waterMinutes = Self.validMinutes(water)
-        defaults.set(timerMinutes, forKey: "reminders.timerMinutes")
+    func setWaterMinutes(_ minutes: Int) {
+        waterMinutes = Self.validMinutes(minutes)
         defaults.set(waterMinutes, forKey: "reminders.waterMinutes")
         updateWaterInterval()
-    }
-
-    func setTimerEnabled(_ enabled: Bool) {
-        guard enabled != timerEnabled else { return }
-        timerEnabled = enabled
-        defaults.set(enabled, forKey: "reminders.timerEnabled")
-        state.resetTimer()
-        if enabled { showTimer() }
-        else { timerPanel?.orderOut(nil) }
-        updateTicker()
     }
 
     func setWaterEnabled(_ enabled: Bool) {
@@ -114,14 +89,47 @@ import TileCore
         refresh()
     }
 
-    func toggleTimer() {
-        guard timerEnabled else { return }
-        state.toggleTimer(at: now, duration: timerDuration)
+    @discardableResult
+    func addTimer() -> Int {
+        let id = state.addTimer()
+        updateTicker()
+        return id
+    }
+
+    func removeTimer(_ id: Int) {
+        state.timers.removeAll { $0.id == id }
+        timerCards.removeValue(forKey: id)?.panel.close()
+        updateTicker()
+    }
+
+    func showTimer(_ id: Int) {
+        changeTimer(id) { $0.hidden = false }
+        timerCards[id]?.panel.orderFrontRegardless()
+    }
+
+    func changeTimer(_ id: Int, _ change: (inout ReminderTimer) -> Void) {
+        guard let index = state.timers.firstIndex(where: { $0.id == id }) else { return }
+        change(&state.timers[index])
         refresh()
     }
 
+    func toggleTimer(_ id: Int) {
+        let current = now
+        changeTimer(id) { $0.toggle(at: current) }
+    }
+
+    func rememberBrowserTarget(_ app: NSRunningApplication?) {
+        guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        browserTarget = app
+    }
+
+    func currentBrowserURL() -> URL? {
+        rememberBrowserTarget(NSWorkspace.shared.frontmostApplication)
+        return browserTarget.flatMap { BrowserPage.url(in: $0) }
+    }
+
     private func updateTicker() {
-        if timerEnabled || waterEnabled {
+        if !state.timers.isEmpty || waterEnabled {
             if ticker == nil {
                 let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.refresh() }
@@ -138,30 +146,29 @@ import TileCore
 
     private func refresh() {
         let current = now
-        state.update(at: current)
+        let links = state.update(at: current)
         if state != savedState, let data = try? JSONEncoder().encode(state) {
             defaults.set(data, forKey: stateKey)
             savedState = state
         }
-        if timerPanel?.isVisible == true {
-            let remaining = state.timerRemaining(at: current, duration: timerDuration)
-            clock.stringValue = Self.clockText(remaining)
-            progress.doubleValue = state.timerLength > 0 ? remaining / state.timerLength : 1
-            status.stringValue = switch state.countdown {
-            case .idle: "Pronto para iniciar"
-            case .running: "Em andamento"
-            case .paused: "Em pausa"
-            case .finished: "Tempo esgotado"
+        for timer in state.timers {
+            if timer.hidden {
+                if let panel = timerCards[timer.id]?.panel, panel.isVisible { panel.orderOut(nil) }
+                continue
             }
-            timerAction?.title = actionTitle
-        }
-        if state.timerAlert, timerAlert == nil {
-            let ok = ActionButton("OK") { [weak self] in
-                self?.state.dismissTimer()
-                self?.refresh()
+            let card: TimerCard
+            if let existing = timerCards[timer.id] {
+                card = existing
+            } else {
+                card = TimerCard(timer: timer, controls: self)
+                position(card.panel)
+                timerCards[timer.id] = card
             }
-            timerAlert = makeAlert(title: "Tempo esgotado", detail: NSTextField(labelWithString: "A contagem regressiva terminou."),
-                                  color: .systemOrange, actions: [ok], escape: ok)
+            let justFinished = card.refresh(timer, now: current)
+            if justFinished || !card.panel.isVisible {
+                keepOnScreen(card.panel)
+                card.panel.orderFrontRegardless()
+            }
         }
         if state.waterAlert, waterAlert == nil {
             waterDetail.stringValue = "Uma porção · \(servingML) mL"
@@ -179,59 +186,39 @@ import TileCore
         }
         refreshAlerts()
         onChange?()
+        for link in links { NSWorkspace.shared.open(link) }
     }
 
-    func showTimer() {
-        guard timerEnabled else { return }
-        state.timerHidden = false
-        if timerPanel == nil {
-            let hide = ActionButton("Ocultar") { [weak self] in
-                guard let self else { return }
-                state.timerHidden = true
-                timerPanel?.orderOut(nil)
-                refresh()
+    private func position(_ panel: NSPanel) {
+        guard let frame = activeScreen?.visibleFrame else { return }
+        let stepX = panel.frame.width + 12
+        let stepY = panel.frame.height + 12
+        let columns = max(1, Int((frame.width - 36) / stepX))
+        let rows = max(1, Int((frame.height - 36) / stepY))
+        let occupied = timerCards.values.filter { $0.panel.isVisible }.map { $0.panel.frame }
+        for slot in 0 ..< columns * rows {
+            let point = NSPoint(x: frame.minX + 18 + CGFloat(slot / rows) * stepX,
+                                y: frame.maxY - 18 - CGFloat(slot % rows) * stepY)
+            let candidate = NSRect(x: point.x, y: point.y - panel.frame.height,
+                                   width: panel.frame.width, height: panel.frame.height)
+            if !occupied.contains(where: { $0.intersects(candidate) }) {
+                panel.setFrameTopLeftPoint(point)
+                return
             }
-            hide.keyEquivalent = String(UnicodeScalar(27))
-            hide.keyEquivalentModifierMask = []
-            let title = NSTextField(labelWithString: "Temporizador")
-            title.font = .systemFont(ofSize: 14, weight: .semibold)
-            title.textColor = .systemCyan
-            let header = NSStackView(views: [title, hide])
-            clock.font = .monospacedDigitSystemFont(ofSize: 40, weight: .semibold)
-            clock.setAccessibilityLabel("Tempo restante")
-            status.textColor = .secondaryLabelColor
-            progress.isIndeterminate = false
-            progress.maxValue = 1
-            progress.controlSize = .small
-            let action = ActionButton(actionTitle) { [weak self] in self?.toggleTimer() }
-            timerAction = action
-            let reset = ActionButton("Zerar") { [weak self] in
-                self?.state.resetTimer()
-                self?.refresh()
-            }
-            for button in [hide, action, reset] { button.bezelStyle = .rounded }
-            let panel = makePanel(views: [header, clock, progress, status, NSStackView(views: [action, reset])],
-                                  width: 270, height: 174)
-            header.distribution = .equalSpacing
-            header.widthAnchor.constraint(equalToConstant: 238).isActive = true
-            progress.widthAnchor.constraint(equalToConstant: 238).isActive = true
-            panel.isMovableByWindowBackground = true
-            panel.setAccessibilityLabel("Temporizador flutuante")
-            if let frame = activeScreen?.visibleFrame {
-                panel.setFrameTopLeftPoint(NSPoint(x: frame.minX + 24, y: frame.maxY - 24))
-            }
-            timerPanel = panel
         }
-        screenChanged()
-        timerPanel?.orderFrontRegardless()
-        refresh()
+        let offset = CGFloat(occupied.count % 10) * 22
+        panel.setFrameTopLeftPoint(NSPoint(x: frame.minX + 18 + offset, y: frame.maxY - 18 - offset))
+    }
+
+    private func keepOnScreen(_ panel: NSPanel) {
+        if NSScreen.screens.allSatisfy({ !$0.visibleFrame.contains(panel.frame) }),
+           let frame = (panel.screen ?? activeScreen)?.visibleFrame {
+            panel.setFrameOrigin(ScreenGeometry.clamped(panel.frame, to: frame).origin)
+        }
     }
 
     func screenChanged() {
-        if let timerPanel, NSScreen.screens.allSatisfy({ !$0.visibleFrame.contains(timerPanel.frame) }),
-           let frame = (timerPanel.screen ?? activeScreen)?.visibleFrame {
-            timerPanel.setFrameOrigin(ScreenGeometry.clamped(timerPanel.frame, to: frame).origin)
-        }
+        for card in timerCards.values { keepOnScreen(card.panel) }
         refreshAlerts()
     }
 
@@ -240,17 +227,14 @@ import TileCore
     }
 
     private func refreshAlerts() {
-        let alerts = [(state.timerAlert, timerAlert), (state.waterAlert, waterAlert)]
-        let screen = alerts.first { $0.0 && $0.1?.isVisible == true }?.1?.screen ?? activeScreen
-        var bottom = (screen?.visibleFrame.minY ?? 0) + 18
-        for (shown, panel) in alerts {
-            guard let panel else { continue }
-            guard shown, let frame = screen?.visibleFrame else { panel.orderOut(nil); continue }
-            let origin = NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 18), y: bottom)
-            if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
-            if !panel.isVisible { panel.orderFrontRegardless() }
-            bottom = panel.frame.maxY + 10
+        guard let waterAlert else { return }
+        guard state.waterAlert, let frame = (waterAlert.screen ?? activeScreen)?.visibleFrame else {
+            waterAlert.orderOut(nil)
+            return
         }
+        let point = NSPoint(x: max(frame.minX, frame.maxX - waterAlert.frame.width - 18), y: frame.minY + 18)
+        if waterAlert.frame.origin != point { waterAlert.setFrameOrigin(point) }
+        if !waterAlert.isVisible { waterAlert.orderFrontRegardless() }
     }
 
     private func makeAlert(title: String, detail: NSTextField, color: NSColor,
@@ -261,38 +245,13 @@ import TileCore
         for button in actions { button.bezelStyle = .rounded }
         escape.keyEquivalent = String(UnicodeScalar(27))
         escape.keyEquivalentModifierMask = []
-        let panel = makePanel(views: [heading, detail, NSStackView(views: actions)], width: 325, height: 104)
+        let panel = ReminderPanel(views: [heading, detail, NSStackView(views: actions)], width: 325, height: 104)
         panel.title = title
         panel.setAccessibilityLabel(title)
         return panel
     }
 
-    private func makePanel(views: [NSView], width: CGFloat, height: CGFloat) -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.appearance = NSAppearance(named: .darkAqua)
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
-        panel.hasShadow = true
-        let content = PreferencesBackground()
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -16),
-            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
-        ])
-        panel.contentView = content
-        return panel
-    }
-
-    private static func clockText(_ remaining: Double) -> String {
+    static func clockText(_ remaining: Double) -> String {
         let seconds = Int(max(0, remaining.rounded(.up)))
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
@@ -302,42 +261,42 @@ import TileCore
     let timer = NSStackView()
     let water = NSStackView()
     private let controls: ReminderControls
-    private let timerMinutes = NSTextField()
+    private let timerList = NSPopUpButton()
+    private var timerIDs: [Int] = []
     private let waterMinutes = NSTextField()
     private let serving = NSTextField()
     private var statistics: HydrationStatistics?
     private let nextWater = NSTextField(labelWithString: "")
-    private var timerAction: ActionButton?
+    private var remove: ActionButton?
     private var reveal: ActionButton?
 
     init(controls: ReminderControls) {
         self.controls = controls
         super.init()
-        let timerToggle = ActionButton("Ativar temporizador flutuante") { [weak self] in
-            guard let self else { return }
-            commitMinutes()
-            controls.setTimerEnabled(!controls.timerEnabled)
-        }
         let waterToggle = ActionButton("Ativar lembrete de hidratação") { [weak self] in
             guard let self else { return }
             commitMinutes()
             controls.setWaterEnabled(!controls.waterEnabled)
         }
-        timerToggle.setButtonType(.switch)
         waterToggle.setButtonType(.switch)
-        timerToggle.state = controls.timerEnabled ? .on : .off
         waterToggle.state = controls.waterEnabled ? .on : .off
-        let action = ActionButton(controls.actionTitle) { [weak self] in
-            self?.commitMinutes()
-            self?.controls.showTimer()
-            self?.controls.toggleTimer()
+        let add = ActionButton("Novo temporizador") { [weak self] in
+            guard let self else { return }
+            let id = controls.addTimer()
+            timerList.selectItem(withTag: id)
         }
-        let show = ActionButton("Mostrar temporizador") { [weak self] in self?.controls.showTimer() }
-        action.bezelStyle = .rounded
-        show.bezelStyle = .rounded
-        timerAction = action
+        let show = ActionButton("Mostrar") { [weak self] in
+            guard let self, let id = timerList.selectedItem?.tag else { return }
+            controls.showTimer(id)
+        }
+        let delete = ActionButton("Remover") { [weak self] in
+            guard let self, let id = timerList.selectedItem?.tag else { return }
+            controls.removeTimer(id)
+        }
+        timerList.setAccessibilityLabel("Temporizadores")
+        for button in [add, show, delete] { button.bezelStyle = .rounded }
         reveal = show
-        let duration = numberRow("Duração em minutos", field: timerMinutes, value: controls.timerMinutes)
+        remove = delete
         let interval = numberRow("Intervalo em minutos", field: waterMinutes, value: controls.waterMinutes)
         let amount = numberRow("Volume por confirmação (mL)", field: serving, value: controls.servingML)
         let history = ActionButton("Estatísticas de hidratação…") { [weak self] in
@@ -347,7 +306,7 @@ import TileCore
         }
         history.bezelStyle = .rounded
         for (section, views) in [
-            (timer, [timerToggle, duration, NSStackView(views: [action, show])] as [NSView]),
+            (timer, [add, NSStackView(views: [timerList, show, delete])] as [NSView]),
             (water, [waterToggle, interval, amount, nextWater, history] as [NSView])
         ] {
             section.orientation = .vertical
@@ -382,17 +341,26 @@ import TileCore
     }
 
     private func commitMinutes() {
-        let duration = Int(timerMinutes.currentEditor()?.string ?? timerMinutes.stringValue) ?? controls.timerMinutes
         let interval = Int(waterMinutes.currentEditor()?.string ?? waterMinutes.stringValue) ?? controls.waterMinutes
-        controls.setMinutes(timer: duration, water: interval)
-        timerMinutes.integerValue = controls.timerMinutes
+        controls.setWaterMinutes(interval)
         waterMinutes.integerValue = controls.waterMinutes
     }
 
     private func refreshStatus() {
-        timerAction?.title = controls.actionTitle
-        timerAction?.isEnabled = controls.timerEnabled
-        reveal?.isEnabled = controls.timerEnabled
+        let ids = controls.state.timers.map(\.id)
+        if ids != timerIDs {
+            let selection = timerList.selectedItem?.tag
+            timerList.removeAllItems()
+            for id in ids {
+                timerList.addItem(withTitle: "Temporizador \(id)")
+                timerList.lastItem?.tag = id
+            }
+            if let selection { timerList.selectItem(withTag: selection) }
+            timerIDs = ids
+        }
+        timerList.isHidden = ids.isEmpty
+        reveal?.isHidden = ids.isEmpty
+        remove?.isHidden = ids.isEmpty
         statistics?.refresh(controls.state)
         let status = controls.waterStatus
         if nextWater.stringValue != status { nextWater.stringValue = status }

@@ -2,98 +2,95 @@ import Foundation
 import Testing
 @testable import TileCore
 
-@Test func countdownPausesAndRunsOnlyOneCompletionAlert() {
-    var reminders = DesktopReminders()
-    reminders.toggleTimer(at: 0, duration: 60)
-    reminders.toggleTimer(at: 12.25, duration: 60)
-    reminders.update(at: 120)
-    #expect(reminders.timerRemaining(at: 120, duration: 180) == 47.75)
-    reminders.toggleTimer(at: 120, duration: 180)
-    reminders.update(at: 167.75)
-    #expect(reminders.countdown == .finished)
-    #expect(reminders.timerAlert)
-    reminders.dismissTimer()
-    reminders.update(at: 200)
-    #expect(!reminders.timerAlert)
-    reminders.toggleTimer(at: 200, duration: 180)
-    #expect(reminders.countdown == .running(deadline: 380))
-    reminders.resetTimer()
-    reminders.update(at: 400)
-    #expect(reminders.countdown == .idle && !reminders.timerAlert)
+private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
+    try JSONDecoder().decode(DesktopReminders.self, from: JSONEncoder().encode(state))
 }
 
-@Test func waterRemindersKeepTheirCadenceWithoutAffectingTheTimer() {
-    var reminders = DesktopReminders()
-    reminders.setWaterInterval(60, at: 10)
-    reminders.toggleTimer(at: 10, duration: 60)
-    reminders.update(at: 200)
-    #expect(reminders.timerAlert && reminders.waterAlert)
-    #expect(reminders.waterDue == 250)
-    reminders.dismissWater()
-    reminders.setWaterInterval(60, at: 210)
-    #expect(reminders.timerAlert && !reminders.waterAlert)
-    #expect(reminders.waterDue == 250)
-    reminders.update(at: 250)
-    #expect(reminders.waterAlert)
-    reminders.setWaterInterval(300, at: 270)
-    #expect(reminders.waterDue == 570 && !reminders.waterAlert)
-    reminders.setWaterInterval(nil, at: 280)
-    reminders.update(at: 600)
-    #expect(reminders.waterDue == nil && !reminders.waterAlert && reminders.timerAlert)
+@Test func timersFinishIndependentlyAndOpenEachLinkOnce() throws {
+    let start = 1_800_000_000.0
+    var state = DesktopReminders()
+    state.addTimer(minutes: 1)
+    state.addTimer(minutes: 2)
+    state.addTimer(minutes: 3)
+    let links = ["https://example.org/tasks?view=day#next", "https://example.com/second", "file:///tmp/test"]
+    for index in state.timers.indices {
+        state.timers[index].link = links[index]
+        state.timers[index].toggle(at: start)
+        state.timers[index].hidden = true
+    }
+    state.timers[1].toggle(at: start + 15)
+
+    let firstFinish = state.update(at: start + 60)
+    #expect(firstFinish.map(\.absoluteString) == [links[0]])
+    #expect(state.timers.map(\.hidden) == [false, true, true])
+    #expect(state.timers[0].countdown == .finished)
+    #expect(state.timers[1].countdown == .paused(remaining: 105))
+
+    state.timers[0].hidden = true
+    state = try decode(state)
+    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: nil, at: start + 700).isEmpty)
+    #expect(state.timers.map(\.hidden) == [true, true, false])
+    #expect(state.timers[2].countdown == .finished)
+    #expect(state.timers[1].remaining(at: start + 700) == 105)
+    state.timers[1].toggle(at: start + 700)
+    #expect(state.update(at: start + 805).map(\.absoluteString) == [links[1]])
+    #expect(state.update(at: start + 900).isEmpty)
+
+    state.timers[0].toggle(at: start + 900)
+    state.timers[1].reset()
+    #expect(state.update(at: start + 960).map(\.absoluteString) == [links[0]])
+    #expect(state.timers[1].countdown == .idle)
+    #expect(state.timers[1].link == links[1])
 }
 
-private func reopen(_ state: DesktopReminders, at now: Double, timerEnabled: Bool = true,
-                    interval: Double? = 60) throws -> DesktopReminders {
-    let saved = try JSONEncoder().encode(state)
-    var restored = try JSONDecoder().decode(DesktopReminders.self, from: saved)
-    restored.restore(timerEnabled: timerEnabled, waterInterval: interval, at: now)
-    return restored
-}
-
-@Test func relaunchCountsTimeOfflineAndCoalescesOverdueAlerts() throws {
+@Test func relaunchOpensAnOverdueLinkOnceAndPreservesTheWaterSchedule() throws {
     let start = 1_800_000_000.0
     var state = DesktopReminders()
     state.setWaterInterval(60, at: start)
-    state.toggleTimer(at: start, duration: 120)
-    state.timerHidden = true
-
-    state = try reopen(state, at: start + 90)
-    #expect(state.timerRemaining(at: start + 90, duration: 180) == 30)
-    #expect(state.timerLength == 120)
-    #expect(state.timerHidden && state.waterAlert && !state.timerAlert)
-    #expect(state.lastWaterNotification == start + 90)
+    state.addTimer(minutes: 2)
+    state.timers[0].link = "https://example.org/"
+    state.timers[0].toggle(at: start)
+    state.timers[0].hidden = true
+    state = try decode(state)
+    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: start + 90).isEmpty)
+    #expect(state.timers[0].remaining(at: start + 90) == 30)
+    #expect(state.timers[0].hidden && state.waterAlert)
     #expect(state.waterDue == start + 120)
     state.dismissWater()
-    #expect(try reopen(state, at: start + 91) == state)
-
+    state = try decode(state)
     let overdue = start + 6090
-    state = try reopen(state, at: overdue)
-    #expect(state.timerAlert && state.waterAlert && state.countdown == .finished)
+    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue).count == 1)
+    #expect(!state.timers[0].hidden && state.waterAlert && state.timers[0].countdown == .finished)
     #expect(state.waterDue == overdue + 30 && state.lastWaterNotification == overdue)
-    #expect(try reopen(state, at: overdue) == state)
-    state.dismissWater()
-    state.dismissTimer()
-    #expect(try reopen(state, at: overdue + 1) == state)
+    state = try decode(state)
+    #expect(state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: overdue).isEmpty)
+    state.setWaterInterval(nil, at: overdue)
+    #expect(state.waterDue == nil && !state.waterAlert && state.timers[0].countdown == .finished)
 }
 
-@Test func pauseResetAndConfigurationSurviveRelaunch() throws {
-    let start = 1_800_000_000.0
-    // Old preferences have no runtime snapshot. Start an enabled water schedule once.
-    var state = try reopen(DesktopReminders(), at: start)
-    #expect(state.countdown == .idle && state.waterDue == start + 60)
-    state.toggleTimer(at: start, duration: 60)
-    state.toggleTimer(at: start + 15, duration: 60)
-    let later = start + 1440
-    state = try reopen(state, at: later, interval: 180)
-    #expect(state.countdown == .paused(remaining: 45))
-    #expect(state.waterDue == later + 180 && !state.waterAlert && !state.timerAlert)
-    state.toggleTimer(at: later, duration: 120)
-    #expect(state.countdown == .running(deadline: later + 45))
-    let disabled = try reopen(state, at: later + 600, timerEnabled: false, interval: nil)
-    #expect(disabled.countdown == .idle && disabled.waterDue == nil)
-    #expect(!disabled.waterAlert && !disabled.timerAlert)
-    state.resetTimer()
-    #expect(try reopen(state, at: later).countdown == .idle)
+@Test func restoresLegacySingleTimerWithItsOriginalDurationAndVisibility() throws {
+    let old = #"{"countdown":{"running":{"deadline":220}},"timerLength":120,"timerHidden":true,"timerAlert":false,"waterAlert":false}"#
+    var state = try JSONDecoder().decode(DesktopReminders.self, from: Data(old.utf8))
+    state.restore(legacyTimerMinutes: 4, waterInterval: nil, at: 200)
+    #expect(state.timers.count == 1)
+    #expect(state.timers.first?.minutes == 4)
+    #expect(state.timers.first?.remaining(at: 200) == 20)
+    #expect(state.timers.first?.hidden == true)
+    state.update(at: 221)
+    #expect(state.timers.first?.hidden == false)
+    #expect(state.timers.first?.countdown == .finished)
+    state.timers.removeAll()
+    state = try decode(state)
+    state.restore(legacyTimerMinutes: 4, waterInterval: nil, at: 230)
+    #expect(state.timers.isEmpty)
+}
+
+@Test func completionLinksRequireAnExplicitWebAddress() {
+    for text in ["javascript:alert(1)", "file:///tmp/test", "https:///example.org", "https://a@b.test",
+                 "https://example.org/a b", "https://example.org/\u{0}", "example.org"] {
+        #expect(ReminderTimer.webURL(text) == nil)
+    }
+    #expect(ReminderTimer.webURL(" https://example.org/page?q=1#tag ")?.host == "example.org")
 }
 
 @Test func onlyExplicitConfirmationRecordsOneDrinkAcrossRelaunch() throws {
@@ -111,7 +108,8 @@ private func reopen(_ state: DesktopReminders, at now: Double, timerEnabled: Boo
     state.update(at: start + 120)
     state.confirmWater(at: firstClick, milliliters: 250)
     state.confirmWater(at: firstClick, milliliters: 400)
-    state = try reopen(state, at: start + 140)
+    state = try decode(state)
+    state.restore(legacyTimerMinutes: nil, waterInterval: 60, at: start + 140)
     #expect(!state.waterAlert && state.waterDue == start + 180)
     state.update(at: start + 180)
     state.confirmWater(at: Date(timeIntervalSince1970: start + 180), milliliters: 400)

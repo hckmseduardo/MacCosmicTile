@@ -93,7 +93,7 @@ import TileCore
             return
         }
         if tabs.selectedSegment == 3 {
-            addCard("TEMPORIZADOR", subtitle: "Um alerta visual aparece ao fim da contagem.",
+            addCard("TEMPORIZADORES", subtitle: "Cada temporizador reaparece quando termina.",
                     contents: [reminderSettings.timer])
             addCard("HIDRATAÇÃO", subtitle: "Um alerta visual aparece a cada intervalo.",
                     contents: [reminderSettings.water])

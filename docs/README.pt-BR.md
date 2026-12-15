@@ -24,9 +24,13 @@ Em **Ajustes → Geral**, ative **Abrir ao iniciar sessão** para que o CosmicTi
 
 ## Temporizador e hidratação
 
-Abra **Temporizador e hidratação…** na barra de menus para ativar cada opção e configurar a duração ou o intervalo em minutos. O temporizador pode ser movido, pausado, zerado ou ocultado e mostra um alerta laranja ao terminar. Um alerta azul lembra de beber água no intervalo escolhido. **Já bebi** registra o horário da confirmação e o volume escolhido (inicialmente 250 mL). **Pular** dispensa o aviso. Os dois mantêm o próximo lembrete no horário previsto. Em **Estatísticas de hidratação…**, consulte o histórico deste Mac e os totais de hoje, dos últimos sete dias e de todo o período.
+Abra **Temporizador e hidratação…** na barra de menus e clique em **Novo temporizador** para cada contagem. Defina a duração em minutos e clique em **Iniciar**. Cada cartão pode ser movido, pausado, zerado ou ocultado. O cartão reaparece em laranja ao terminar. Na lista dos ajustes, selecione um temporizador para mostrá-lo ou removê-lo.
 
-Ao reabrir o CosmicTile, inclusive depois de reiniciar o computador, o temporizador desconta o tempo que passou fechado. Se estava pausado, continua pausado. Se o prazo terminou, o alerta aparece ao abrir o app. Vários lembretes de água vencidos geram um único aviso, e o próximo mantém o horário previsto.
+Em **URL ao terminar**, você pode definir um endereço HTTP ou HTTPS para abrir no navegador padrão. Abra a aba desejada no navegador e clique em **Usar página atual** no cartão. A captura depende do navegador e da permissão de Acessibilidade. Você também pode colar o endereço.
+
+O alerta azul lembra de beber água no intervalo escolhido. **Já bebi** registra o horário da confirmação e o volume escolhido (inicialmente 250 mL). **Pular** dispensa o aviso. Os dois mantêm o próximo lembrete no horário previsto. Em **Estatísticas de hidratação…**, consulte o histórico deste Mac e os totais de hoje, dos últimos sete dias e de todo o período.
+
+Ao reabrir o CosmicTile, inclusive depois de reiniciar o computador, as contagens em andamento descontam o tempo que o app passou fechado. As pausadas continuam pausadas. Se o prazo terminou, o cartão reaparece e o link é aberto. Vários lembretes de água vencidos geram um único aviso, e o próximo mantém o horário previsto.
 
 ## Monitores independentes
 
