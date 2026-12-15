@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.11
+
+- Run multiple countdowns and hide each card independently. A hidden card reappears when its countdown finishes, even if CosmicTile was closed and is reopened after the deadline.
+- Paste an optional URL or use **Usar página atual** to capture the active tab from a supported browser. Click **Abrir link** on the finished card to open the page in your default browser.
+
 ## 0.4.10
 
 - Hydration statistics now opens full screen with colorful gradient bars and clearer volume totals. Browse by day, week, or month, and press Escape to close.

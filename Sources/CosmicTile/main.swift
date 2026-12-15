@@ -82,12 +82,19 @@ import Darwin
             hotkeys.add(key, command: true) { [weak self] in self?.controller.resizeDirection(x, y) }
             hotkeys.add(key, shift: true) { [weak self] in self?.controller.neighbor(x, y, swap: true) }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(foregroundChanged),
+                                                         name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        reminders.rememberBrowserTarget(NSWorkspace.shared.frontmostApplication)
         reminders.start()
         updateStatus()
         if CommandLine.arguments.contains("--show-settings") { showPreferences() }
         if CommandLine.arguments.contains("--show-controls") { DispatchQueue.main.async { self.togglePopover() } }
         DispatchQueue.main.async { UpdateInstaller.signalStartup() }
     }
+    @objc private func foregroundChanged(_ notification: Notification) {
+        reminders.rememberBrowserTarget(notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+    }
+
     @objc private func scheduleUpdateAfterWake(_ notification: Notification) { updater.start() }
 
     func updateStatus() {
@@ -128,6 +135,7 @@ import Darwin
     }
     @objc func togglePopover() {
         if popover.isShown { popover.performClose(nil); return }
+        reminders.rememberBrowserTarget(NSWorkspace.shared.frontmostApplication)
         commandTarget = Accessibility.focused()
         controller.commandWindow = commandTarget
         quickControls.refresh()

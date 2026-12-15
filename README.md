@@ -76,11 +76,15 @@ Keep the app in one stable location. Rebuilding or replacing a locally signed ap
 
 In **Ajustes → Geral**, turn on **Abrir ao iniciar sessão** to open CosmicTile in the menu bar when you sign in. If macOS asks for approval, use **Abrir Itens de Início…** to approve it in System Settings. Turn off the same option to stop opening CosmicTile at login.
 
-### Floating timer and water reminders
+### Floating timers and water reminders
 
-Open **Temporizador e hidratação…** from the menu bar. Enable each option separately and enter the duration or reminder interval in minutes. The floating timer can be dragged, paused, reset, or hidden while it runs. An orange alert appears when it ends. The blue water reminder offers **Já bebi** to record the time and serving volume (initially 250 mL), and **Pular** to dismiss it. Both keep the next reminder on schedule. In hydration settings, choose **Estatísticas de hidratação…** to see the local confirmation history and totals for today, the last seven calendar days, and all time. Switch the chart between day (by hour), week (Monday to Sunday) and month (by day). Use the date picker or arrows to browse earlier periods.
+Open **Temporizador e hidratação…** from the menu bar and choose **Novo temporizador** for each countdown you need. Set its duration in minutes and click **Iniciar** on the floating card. You can drag, pause, reset, or hide each card independently. Choose a timer in settings to show or remove it. A hidden timer comes back in orange when it reaches zero.
 
-Reopening CosmicTile after quitting or rebooting counts the time spent away. A paused timer stays paused. If the timer finished or a water reminder was missed, its alert appears on reopening. Missed water reminders produce one alert, and the next one keeps its original schedule.
+In **URL ao terminar**, paste an optional HTTP or HTTPS link, or switch to your browser tab and click **Usar página atual** on the timer card. Page capture uses macOS Accessibility and depends on the browser. When the timer finishes, click **Abrir link** on its card to open the page in your default browser.
+
+Enable the blue water reminder and set its interval in minutes. **Já bebi** records the time and serving volume (initially 250 mL), and **Pular** dismisses it. Both keep the next reminder on schedule. In **Estatísticas de hidratação…**, see your local history and totals for today, the last seven calendar days, and all time. Switch the chart between day, week, and month, and use the date picker or arrows to browse earlier periods.
+
+Running timers count the time spent away when you reopen CosmicTile after quitting or rebooting. Paused timers stay paused. If a timer ended while the app was closed, its card appears on relaunch with **Abrir link** if a valid URL was saved. Missed water reminders produce one alert, and the next one keeps its original schedule.
 
 ### Choose which monitors tile
 
