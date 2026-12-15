@@ -18,6 +18,8 @@ private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
         state.timers[index].toggle(at: start)
         state.timers[index].hidden = true
     }
+    state.timers[0].name = "Revisão do projeto"
+    state.timers[1].name = "Pausa"
     state.timers[1].toggle(at: start + 15)
 
     #expect(state.timers.allSatisfy { $0.completionURL == nil })
@@ -30,6 +32,7 @@ private func decode(_ state: DesktopReminders) throws -> DesktopReminders {
     state.timers[0].hidden = true
     state = try decode(state)
     state.restore(legacyTimerMinutes: nil, waterInterval: nil, at: start + 700)
+    #expect(state.timers.map(\.name) == ["Revisão do projeto", "Pausa", nil])
     #expect(state.timers.map(\.hidden) == [true, true, false])
     #expect(state.timers[2].countdown == .finished)
     #expect(state.timers[2].completionURL == nil)
