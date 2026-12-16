@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.14
+
+- After clicking **Já bebi**, the message with your daily water total closes automatically after five seconds. You can also close it manually.
+
 ## 0.4.13
 
 - Click **Já bebi** to log one serving and see a congratulatory message with the total water logged today in milliliters.
