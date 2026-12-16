@@ -12,6 +12,7 @@ import TileCore
     private var timerCards: [Int: TimerCard] = [:]
     private var browserTarget: NSRunningApplication?
     private var waterAlert: NSPanel?
+    private var waterConfirmation: NSPanel?
     private let waterDetail = NSTextField(labelWithString: "")
     var onChange: (() -> Void)?
     private(set) var waterEnabled = false
@@ -55,6 +56,7 @@ import TileCore
         ticker = nil
         for card in timerCards.values { card.panel.orderOut(nil) }
         waterAlert?.orderOut(nil)
+        closeWaterConfirmation()
     }
 
     private func savedMinutes(_ key: String, fallback: Int) -> Int {
@@ -79,6 +81,7 @@ import TileCore
         guard enabled != waterEnabled else { return }
         waterEnabled = enabled
         defaults.set(enabled, forKey: "reminders.waterEnabled")
+        if !enabled { closeWaterConfirmation() }
         updateWaterInterval()
         updateTicker()
     }
@@ -172,9 +175,7 @@ import TileCore
         if state.waterAlert, waterAlert == nil {
             waterDetail.stringValue = "Uma porção · \(servingML) mL"
             let confirm = ActionButton("Já bebi") { [weak self] in
-                guard let self else { return }
-                state.confirmWater(at: Date(), milliliters: servingML)
-                refresh()
+                self?.confirmWater()
             }
             let skip = ActionButton("Pular") { [weak self] in
                 self?.state.dismissWater()
@@ -185,6 +186,25 @@ import TileCore
         }
         refreshAlerts()
         onChange?()
+    }
+
+    private func confirmWater() {
+        guard state.waterAlert else { return }
+        let date = Date()
+        state.confirmWater(at: date, milliliters: servingML)
+        let total = state.waterTotals(at: date).today
+        let detail = NSTextField(labelWithString: "Você já bebeu \(total) mL de água hoje.")
+        let close = ActionButton("Fechar") { [weak self] in self?.closeWaterConfirmation() }
+        let confirmation = makeAlert(title: "Parabéns!", detail: detail, color: .systemGreen,
+                                     actions: [close], escape: close)
+        if let waterAlert { confirmation.setFrameOrigin(waterAlert.frame.origin) }
+        waterConfirmation = confirmation
+        refresh()
+    }
+
+    private func closeWaterConfirmation() {
+        waterConfirmation?.close()
+        waterConfirmation = nil
     }
 
     private func position(_ panel: NSPanel) {
@@ -225,14 +245,16 @@ import TileCore
     }
 
     private func refreshAlerts() {
-        guard let waterAlert else { return }
-        guard state.waterAlert, let frame = (waterAlert.screen ?? activeScreen)?.visibleFrame else {
-            waterAlert.orderOut(nil)
-            return
+        if state.waterAlert {
+            closeWaterConfirmation()
+        } else {
+            waterAlert?.orderOut(nil)
         }
-        let point = NSPoint(x: max(frame.minX, frame.maxX - waterAlert.frame.width - 18), y: frame.minY + 18)
-        if waterAlert.frame.origin != point { waterAlert.setFrameOrigin(point) }
-        if !waterAlert.isVisible { waterAlert.orderFrontRegardless() }
+        guard let panel = state.waterAlert ? waterAlert : waterConfirmation,
+              let frame = (panel.screen ?? activeScreen)?.visibleFrame else { return }
+        let point = NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 18), y: frame.minY + 18)
+        if panel.frame.origin != point { panel.setFrameOrigin(point) }
+        if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     private func makeAlert(title: String, detail: NSTextField, color: NSColor,
