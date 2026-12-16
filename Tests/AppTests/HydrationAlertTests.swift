@@ -20,9 +20,6 @@ final class HydrationAlertTests: XCTestCase {
         controls.start()
         defer { controls.stop() }
         let panel = try XCTUnwrap(app.windows.first { $0.title == "Hora de beber água" })
-        func views(in view: NSView) -> [NSView] {
-            [view] + view.subviews.flatMap { views(in: $0) }
-        }
         let actions = views(in: try XCTUnwrap(panel.contentView)).compactMap { $0 as? NSButton }
         let skip = try XCTUnwrap(actions.first { $0.title == "Pular" })
         let confirm = try XCTUnwrap(actions.first { $0.title == "Já bebi" })
@@ -64,5 +61,39 @@ final class HydrationAlertTests: XCTestCase {
         close.performClick(nil)
         XCTAssertFalse(confirmation.isVisible)
         XCTAssertEqual(controls.state.drinks, saved.drinks)
+    }
+
+    @MainActor func testConfirmationClosesAutomatically() async throws {
+        let suite = "HydrationAlertTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let app = NSApplication.shared
+        defaults.set(true, forKey: "reminders.waterEnabled")
+        defaults.set(1, forKey: "reminders.waterMinutes")
+        var session = DesktopReminders()
+        session.setWaterInterval(60, at: Date().timeIntervalSince1970 - 61)
+        defaults.set(try JSONEncoder().encode(session), forKey: "reminders.session.v1")
+
+        let controls = ReminderControls(defaults: defaults)
+        controls.start()
+        defer { controls.stop() }
+        let alert = try XCTUnwrap(app.windows.first { $0.isVisible && $0.title == "Hora de beber água" })
+        let actions = views(in: try XCTUnwrap(alert.contentView)).compactMap { $0 as? NSButton }
+        let confirm = try XCTUnwrap(actions.first { $0.title == "Já bebi" })
+        confirm.performClick(nil)
+        let confirmation = try XCTUnwrap(app.windows.first { $0.isVisible && $0.title == "Parabéns!" })
+
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(confirmation.isVisible)
+        let deadline = ContinuousClock.now + .seconds(7)
+        while confirmation.isVisible && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertFalse(confirmation.isVisible)
+        XCTAssertEqual(controls.state.drinks.map(\.milliliters), [250])
+    }
+
+    @MainActor private func views(in view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap { views(in: $0) }
     }
 }

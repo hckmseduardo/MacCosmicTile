@@ -12,7 +12,7 @@ import TileCore
     private var timerCards: [Int: TimerCard] = [:]
     private var browserTarget: NSRunningApplication?
     private var waterAlert: NSPanel?
-    private var waterConfirmation: NSPanel?
+    private var waterConfirmation: (panel: NSPanel, expiresAt: ContinuousClock.Instant)?
     private let waterDetail = NSTextField(labelWithString: "")
     var onChange: (() -> Void)?
     private(set) var waterEnabled = false
@@ -198,12 +198,12 @@ import TileCore
         let confirmation = makeAlert(title: "Parabéns!", detail: detail, color: .systemGreen,
                                      actions: [close], escape: close)
         if let waterAlert { confirmation.setFrameOrigin(waterAlert.frame.origin) }
-        waterConfirmation = confirmation
+        waterConfirmation = (confirmation, ContinuousClock.now + .seconds(5))
         refresh()
     }
 
     private func closeWaterConfirmation() {
-        waterConfirmation?.close()
+        waterConfirmation?.panel.close()
         waterConfirmation = nil
     }
 
@@ -245,12 +245,14 @@ import TileCore
     }
 
     private func refreshAlerts() {
-        if state.waterAlert {
+        if let confirmation = waterConfirmation,
+           state.waterAlert || ContinuousClock.now >= confirmation.expiresAt {
             closeWaterConfirmation()
-        } else {
+        }
+        if !state.waterAlert {
             waterAlert?.orderOut(nil)
         }
-        guard let panel = state.waterAlert ? waterAlert : waterConfirmation,
+        guard let panel = state.waterAlert ? waterAlert : waterConfirmation?.panel,
               let frame = (panel.screen ?? activeScreen)?.visibleFrame else { return }
         let point = NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 18), y: frame.minY + 18)
         if panel.frame.origin != point { panel.setFrameOrigin(point) }
