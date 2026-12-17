@@ -14,14 +14,14 @@ import TileCore
     private var waterAlert: NSPanel?
     private var waterConfirmation: (panel: NSPanel, expiresAt: ContinuousClock.Instant)?
     private let waterDetail = NSTextField(labelWithString: "")
-    var onChange: (() -> Void)?
+    var onChange: ((Double) -> Void)?
     private(set) var waterEnabled = false
     private(set) var waterMinutes = 30
     private(set) var servingML = 250
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    private var now: Double {
+    fileprivate var now: Double {
         let elapsed = origin.duration(to: .now).components
         return launchTime + Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
     }
@@ -185,7 +185,7 @@ import TileCore
                                   color: .systemCyan, actions: [confirm, skip], escape: skip)
         }
         refreshAlerts()
-        onChange?()
+        onChange?(current)
     }
 
     private func confirmWater() {
@@ -283,8 +283,7 @@ import TileCore
     let timer = NSStackView()
     let water = NSStackView()
     private let controls: ReminderControls
-    private let timerList = NSPopUpButton()
-    private var timerIDs: [Int] = []
+    private let timerList = TimerList()
     private let waterMinutes = NSTextField()
     private let serving = NSTextField()
     private var statistics: HydrationStatistics?
@@ -305,18 +304,16 @@ import TileCore
         let add = ActionButton("Novo temporizador") { [weak self] in
             guard let self else { return }
             let id = controls.addTimer()
-            timerList.selectItem(withTag: id)
+            timerList.selectTimer(id)
         }
         let show = ActionButton("Mostrar") { [weak self] in
-            guard let self, let id = timerList.selectedItem?.tag else { return }
+            guard let self, let id = timerList.selectedID else { return }
             controls.showTimer(id)
         }
         let delete = ActionButton("Remover") { [weak self] in
-            guard let self, let id = timerList.selectedItem?.tag else { return }
+            guard let self, let id = timerList.selectedID else { return }
             controls.removeTimer(id)
         }
-        timerList.setAccessibilityLabel("Temporizadores")
-        timerList.widthAnchor.constraint(equalToConstant: 172).isActive = true
         for button in [add, show, delete] { button.bezelStyle = .rounded }
         reveal = show
         remove = delete
@@ -329,7 +326,7 @@ import TileCore
         }
         history.bezelStyle = .rounded
         for (section, views) in [
-            (timer, [add, NSStackView(views: [timerList, show, delete])] as [NSView]),
+            (timer, [add, timerList.scroll, NSStackView(views: [show, delete])] as [NSView]),
             (water, [waterToggle, interval, amount, nextWater, history] as [NSView])
         ] {
             section.orientation = .vertical
@@ -337,13 +334,14 @@ import TileCore
             section.spacing = 8
             for view in views { section.addArrangedSubview(view) }
         }
+        timerList.scroll.widthAnchor.constraint(equalToConstant: 664).isActive = true
         nextWater.textColor = .secondaryLabelColor
         NotificationCenter.default.addObserver(self, selector: #selector(calendarChanged),
                                                name: .NSCalendarDayChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(calendarChanged),
                                                name: .NSSystemTimeZoneDidChange, object: nil)
-        controls.onChange = { [weak self] in self?.refreshStatus() }
-        refreshStatus()
+        controls.onChange = { [weak self] now in self?.refreshStatus(at: now) }
+        refreshStatus(at: controls.now)
     }
 
     @objc private func calendarChanged() { statistics?.refresh(controls.state, force: true) }
@@ -369,25 +367,12 @@ import TileCore
         waterMinutes.integerValue = controls.waterMinutes
     }
 
-    private func refreshStatus() {
-        let ids = controls.state.timers.map(\.id)
-        if ids != timerIDs {
-            let selection = timerList.selectedItem?.tag
-            timerList.removeAllItems()
-            for id in ids {
-                timerList.addItem(withTitle: String(id))
-                timerList.lastItem?.tag = id
-            }
-            if let selection { timerList.selectItem(withTag: selection) }
-            timerIDs = ids
-        }
-        for (item, timer) in zip(timerList.itemArray, controls.state.timers) where item.title != timer.displayName {
-            item.title = timer.displayName
-            if item == timerList.selectedItem { timerList.synchronizeTitleAndSelectedItem() }
-        }
-        timerList.isHidden = ids.isEmpty
-        reveal?.isHidden = ids.isEmpty
-        remove?.isHidden = ids.isEmpty
+    private func refreshStatus(at now: Double) {
+        let timers = controls.state.timers
+        timerList.refresh(timers, at: now)
+        timerList.scroll.isHidden = timers.isEmpty
+        reveal?.isHidden = timers.isEmpty
+        remove?.isHidden = timers.isEmpty
         statistics?.refresh(controls.state)
         let status = controls.waterStatus
         if nextWater.stringValue != status { nextWater.stringValue = status }
