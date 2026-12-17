@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.15
+
+- See each timer’s live countdown in the timer list, even when its card is hidden. Click a saved URL in the list to open it in your default browser.
+
 ## 0.4.14
 
 - After clicking **Já bebi**, the message with your daily water total closes automatically after five seconds. You can also close it manually.
