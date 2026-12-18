@@ -5,12 +5,23 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      desktop_run_id:
+        description: 'Successful PR CI run ID to reuse (leave empty for normal CI)'
+        required: false
+        type: string
+      run_desktop:
+        description: 'Run the GUI suite on the dedicated runner after verifying the package'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   apple-silicon:
+    if: github.event_name != 'workflow_dispatch' || (inputs.desktop_run_id == '' && !inputs.run_desktop)
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -45,3 +56,87 @@ jobs:
             dist/CosmicTile-v*-macOS-arm64.zip
             dist/CosmicTile-v*-macOS-arm64.zip.sha256
           if-no-files-found: error
+
+  desktop-package:
+    name: Verify existing macos PR package
+    if: github.event_name == 'workflow_dispatch' && (inputs.desktop_run_id != '' || inputs.run_desktop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source CI run and application revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.desktop_run_id }}
+          SOURCES_WORKFLOW: .github/workflows/macos.yml
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]] || { echo 'Enter the numeric PR CI run ID.'; exit 1; }
+          test "$GITHUB_REF_NAME" = tester
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")
+          jq -e --arg id "$GITHUB_REPOSITORY_ID" --arg branch "$GITHUB_REF_NAME" --arg workflow "$SOURCES_WORKFLOW" '
+            .status == "completed" and .conclusion == "success" and .event == "pull_request"
+            and .path == $workflow and .head_branch == $branch and (.head_repository.id | tostring) == $id
+            and any(.pull_requests[]; .base.ref == "main" and (.base.repo.id | tostring) == $id)
+          ' <<< "$run" >/dev/null || { echo 'Use successful CI from the same repository, tester branch and PR target main.'; exit 1; }
+          source_sha=$(jq -r .head_sha <<< "$run")
+          git merge-base --is-ancestor "$source_sha" HEAD
+          git diff --exit-code "$source_sha" HEAD -- . \
+            ':(exclude).github/workflows/macos.yml' ':(exclude)tests/desktop/**' ':(exclude)docs/VALIDATION.md'
+          printf 'Source CI run %s, PR head %s\n' "$SOURCE_RUN" "$source_sha" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: cosmictile-macos-arm64
+          path: incoming
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.desktop_run_id }}
+      - name: Verify package checksum and architecture
+        working-directory: incoming
+        shell: bash
+        run: |
+          archive=(CosmicTile-v*-macOS-arm64.zip)
+          test "${#archive[@]}" -eq 1
+          test -f "${archive[0]}.sha256"
+          sha256sum --check "${archive[0]}.sha256"
+          unzip -tq "${archive[0]}"
+          unzip -p "${archive[0]}" CosmicTile.app/Contents/MacOS/CosmicTile | file - | grep -E 'Mach-O 64-bit arm64 executable'
+  desktop:
+    name: macos interactive desktop
+    needs: desktop-package
+    if: inputs.run_desktop && github.ref == 'refs/heads/tester'
+    runs-on: [self-hosted, macOS, ARM64, cosmictile-macos-desktop]
+    timeout-minutes: 15
+    concurrency:
+      group: cosmictile-macos-desktop
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: cosmictile-macos-arm64
+          path: incoming
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.desktop_run_id }}
+      - name: Run macOS desktop checks
+        shell: bash
+        run: |
+          mkdir -p evidence
+          bash tests/desktop/paging.sh incoming 2>&1 | tee evidence/desktop.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cosmictile-macos-desktop-evidence
+          path: evidence/desktop.log
+          if-no-files-found: ignore
+          retention-days: 14

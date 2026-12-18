@@ -75,6 +75,8 @@ import Darwin
         hotkeys.add(kVK_ANSI_T) { [weak self] in self?.controller.toggle() }
         hotkeys.add(kVK_ANSI_F) { [weak self] in self?.controller.floatFocused() }
         hotkeys.add(kVK_ANSI_M) { [weak self] in self?.controller.nextMonitor() }
+        hotkeys.add(kVK_PageUp) { [weak self] in self?.controller.turnPage(forward: false) }
+        hotkeys.add(kVK_PageDown) { [weak self] in self?.controller.turnPage(forward: true) }
         hotkeys.add(kVK_ANSI_Equal) { [weak self] in self?.controller.resize(0.05) }
         hotkeys.add(kVK_ANSI_Minus) { [weak self] in self?.controller.resize(-0.05) }
         for (key, x, y) in [(kVK_LeftArrow, -1.0, 0.0), (kVK_RightArrow, 1.0, 0.0), (kVK_UpArrow, 0.0, -1.0), (kVK_DownArrow, 0.0, 1.0)] {

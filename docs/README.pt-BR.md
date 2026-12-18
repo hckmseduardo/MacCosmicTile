@@ -36,6 +36,8 @@ Ao reabrir o CosmicTile, inclusive depois de reiniciar o computador, as contagen
 
 **Control + Option + T** alterna o monitor da janela focada; sem uma janela disponível, usa a tela sob o ponteiro. **Control + Option + Shift + T** alterna todos. Desativar um monitor restaura as posições das janelas dele e mantém os outros como estavam. Novos monitores iniciam desativados.
 
+Cada página comporta até quatro janelas elegíveis. Use **Control + Option + Page Up/Down** ou os controles rápidos para navegar no monitor focado. Em teclados compactos, **Fn + seta para cima/baixo** envia Page Up/Down. As outras páginas ficam minimizadas no Dock. Selecionar uma janela minimizada pelo Dock ou pelo menu Janela do aplicativo ativa a página dela. Ao desativar o tiling ou sair, o CosmicTile restaura as janelas que minimizou.
+
 O painel fecha com **Esc**, clique fora, **Fechar ×** ou outro clique no ícone da barra.
 
 ## Destaque e aparência
@@ -50,6 +52,7 @@ Abra **Ajustes, cores e guia de atalhos…** para ativar a borda da janela focad
 | Control + Option + Shift + T | Alternar todos os monitores |
 | Control + Option + F / G | Alternar janela flutuante |
 | Control + Option + setas | Mudar foco |
+| Control + Option + Page Up/Down | Mudar de página no monitor focado |
 | Control + Option + Shift + setas | Trocar janelas de posição |
 | Control + Option + R | Entrar/sair do redimensionamento |
 | Setas no modo R | Esquerda/direita: reduzir/aumentar largura; cima/baixo: reduzir/aumentar altura |
