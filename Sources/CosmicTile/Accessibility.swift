@@ -20,6 +20,25 @@ struct ManagedWindow {
         guard AXValueGetValue(unsafeDowncast(p, to: AXValue.self), .cgPoint, &point), AXValueGetValue(unsafeDowncast(s, to: AXValue.self), .cgSize, &size) else { return nil }
         return CGRect(origin: point, size: size)
     }
+    private static func canSet(_ key: String, on element: AXUIElement) -> Bool {
+        var settable = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(element, key as CFString, &settable) == .success && settable.boolValue
+    }
+
+    static func minimized(_ element: AXUIElement) -> Bool? {
+        value(element, kAXMinimizedAttribute) as? Bool
+    }
+
+    static func isClosed(_ element: AXUIElement) -> Bool {
+        var result: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &result) == .invalidUIElement
+    }
+
+    @discardableResult static func setMinimized(_ minimized: Bool, of element: AXUIElement) -> Bool {
+        AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString,
+                                     minimized ? kCFBooleanTrue : kCFBooleanFalse) == .success
+    }
+
     static func windows() -> [ManagedWindow] {
         let visible = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }.flatMap { app in
@@ -27,13 +46,12 @@ struct ManagedWindow {
             AXUIElementSetMessagingTimeout(root, 0.15)
             guard let elements = value(root, kAXWindowsAttribute) as? [AXUIElement] else { return [ManagedWindow]() }
             return elements.compactMap { element in
-                var resizable = DarwinBoolean(false)
-                _ = AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &resizable)
                 guard WindowPolicy.allows(role: value(element, kAXRoleAttribute) as? String ?? "",
                                           subrole: value(element, kAXSubroleAttribute) as? String ?? "",
                                           modal: value(element, kAXModalAttribute) as? Bool ?? false,
-                                          resizable: resizable.boolValue),
-                      value(element, kAXMinimizedAttribute) as? Bool != true,
+                                          resizable: canSet(kAXSizeAttribute, on: element)),
+                      minimized(element) == false,
+                      canSet(kAXMinimizedAttribute, on: element),
                       value(element, "AXFullScreen") as? Bool != true,
                       let rect = frame(element),
                       visible.contains(where: { info in

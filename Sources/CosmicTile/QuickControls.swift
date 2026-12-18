@@ -50,6 +50,14 @@ import AppKit
         button("Ajustes, cores e guia de atalhos…") { [weak self] in self?.dismiss?(); self?.settings?() }
         button("Temporizador e hidratação…") { [weak self] in self?.dismiss?(); self?.reminderSettings?() }
         separator()
+        if let key = controller.focusedMonitor() {
+            let page = controller.pagePosition(on: key)
+            if page.count > 1 {
+                add(label("\(controller.screenNames[key] ?? key) · Página \(page.number) de \(page.count)", size: 11))
+                button("Página anterior   ⌃⌥ Page Up", windowCommand: true) { [weak self] in self?.controller.turnPage(forward: false) }
+                button("Próxima página   ⌃⌥ Page Down", windowCommand: true) { [weak self] in self?.controller.turnPage(forward: true) }
+            }
+        }
         button("Redimensionar com setas                 ⌃⌥R", windowCommand: true) { [weak self] in self?.controller.toggleResize() }
         button("Alternar janela flutuante                    ⌃⌥F", windowCommand: true) { [weak self] in self?.controller.floatFocused() }
         button("Mover ao próximo monitor               ⌃⌥M", windowCommand: true) { [weak self] in self?.controller.nextMonitor() }

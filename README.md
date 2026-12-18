@@ -21,7 +21,7 @@ Independent tiling per monitor · Active-window highlight · Keyboard resizing
 
 | Feature | How it works |
 | --- | --- |
-| **A different workflow on each screen** | Enable tiling on one monitor and leave another floating. Each display has its own layout tree and on/off switch. |
+| **A different workflow on each screen** | Enable tiling on one monitor and leave another floating. Each display has its own pages of up to four windows and an on/off switch. |
 | **A visible focus** | A click-through border follows the active managed window. Choose cyan, violet or orange, and a 2, 3 or 5 pt stroke. |
 | **Automatic placement** | New windows split available space horizontally or vertically. A crowded focused tile gives way to a larger region. |
 | **Keyboard control** | Focus, swap, resize, rotate a split, float a window, or send it to another monitor. |
@@ -99,6 +99,12 @@ Click **▦** to open the quick controls. Switch individual monitors on/off by n
 Quick controls close with **Escape**, the **Fechar ×** button, a click outside, or another click on the status icon. Window commands preserve the window selected before opening the panel.
 
 ![Transient quick controls with per-monitor tiling switches and an explicit close button](docs/images/quick-controls.png)
+
+### Navigate window pages
+
+Use **Control + Option + Page Down** and **Control + Option + Page Up** or the quick controls to cycle through pages on the focused display. Each page holds up to four eligible windows and keeps its layout when you leave it. On a compact keyboard, **Fn + Down/Up** sends Page Down/Up.
+
+Windows on other pages are minimized in the Dock. Selecting one from the Dock or an app's Window menu opens its page. The macOS **Command + Tab** switcher chooses an application. When macOS selects one of its windows, CosmicTile follows that window. Dialogs and fixed-size windows remain floating. Turning tiling off or quitting restores windows minimized by CosmicTile. Windows minimized manually stay minimized.
 
 ### Highlight the focused window
 

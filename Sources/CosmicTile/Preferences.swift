@@ -193,6 +193,7 @@ import TileCore
             ("⌃⌥ ← ↑ ↓ →", "Focar a janela nessa direção"),
             ("⌃⌥⇧ ← ↑ ↓ →", "Trocar a posição de duas janelas"),
             ("⌃⌥ R", "Entrar ou sair do modo de redimensionamento"),
+            ("⌃⌥ Page Up / Page Down", "Mostrar a página anterior ou seguinte no monitor focado"),
             ("← / → no modo R", "Reduzir / aumentar a largura"),
             ("↑ / ↓ no modo R", "Reduzir / aumentar a altura"),
             ("⌃⌥⌘ ← ↑ ↓ →", "Redimensionar diretamente, sem modo R"),
