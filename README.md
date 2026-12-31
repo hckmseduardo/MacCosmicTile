@@ -27,6 +27,8 @@ Independent tiling per monitor · Active-window highlight · Keyboard resizing
 | **Keyboard control** | Focus, swap, resize, rotate a split, float a window, or send it to another monitor. |
 | **A lightweight native app** | Swift + AppKit, a menu bar icon, and no third-party package dependencies. |
 | **Best-effort restoration** | Disabling a monitor restores its managed windows without switching off the other displays. Normal quit restores all managed displays. |
+| **Eased rectangular tiling** | Managed windows move from their current frames into the computed tiles over about 0.7 seconds, and ease back when tiling turns off. Reduce Motion skips the ease. |
+| **Cluster overlay** | A click-through outline follows the tiled cluster, with a bridge between facing edges while windows are close. Other apps' windows stay rectangular; CosmicTile cannot reshape them. |
 
 ## Install
 

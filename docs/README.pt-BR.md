@@ -38,6 +38,8 @@ Ao reabrir o CosmicTile, inclusive depois de reiniciar o computador, as contagen
 
 O painel fecha com **Esc**, clique fora, **Fechar ×** ou outro clique no ícone da barra.
 
+Ao ativar o tiling, as janelas gerenciadas caminham dos frames atuais até os ladrilhos em cerca de 0,7 s. Ao desligar, voltam aos frames salvos, salvo se Reduzir movimento estiver ativo. Um contorno decorativo, que não intercepta cliques, envolve o agrupamento e desenha uma ponte entre bordas próximas. As janelas dos outros apps continuam retangulares.
+
 ## Destaque e aparência
 
 Abra **Ajustes, cores e guia de atalhos…** para ativar a borda da janela focada, escolher cor e espessura. A borda não recebe cliques nem rouba foco. Ela aparece apenas em janelas gerenciadas, nas telas com tiling ativo. Espaçamento e orientação das novas divisões ficam no painel rápido.

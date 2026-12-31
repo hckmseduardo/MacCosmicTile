@@ -161,7 +161,7 @@ import Darwin
     func applicationWillTerminate(_ notification: Notification) {
         reminders.stop()
         try? quickControls.keepAwake.release()
-        controller.stop()
+        controller.stop(animated: false)
     }
 }
 if CommandLine.arguments.dropFirst().first == UpdateInstaller.helperArgument {
