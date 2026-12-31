@@ -9,8 +9,35 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  prepare:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_sha: ${{ steps.prepare.outputs.release_sha }}
+      version: ${{ steps.prepare.outputs.version }}
+      tag: ${{ steps.prepare.outputs.tag }}
+      publish: ${{ steps.prepare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Bump, commit if needed, and tag the release
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/prepare_main_release.py
+
   apple-silicon:
+    needs: [prepare]
+    if: ${{ always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -18,6 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.prepare.outputs.release_sha || github.sha }}
           persist-credentials: false
       - name: Build and verify the signed app and archive
         run: |
@@ -45,3 +73,47 @@ jobs:
             dist/CosmicTile-v*-macOS-arm64.zip
             dist/CosmicTile-v*-macOS-arm64.zip.sha256
           if-no-files-found: error
+
+  release:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true' }}
+    needs: [prepare, apple-silicon]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.release_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: cosmictile-macos-arm64
+          path: dist
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="dist/CosmicTile-${RELEASE_TAG}-macOS-arm64.zip"
+          test -f "$archive"
+          test -f "$archive.sha256"
+          (cd dist && sha256sum --check "CosmicTile-${RELEASE_TAG}-macOS-arm64.zip.sha256")
+          python3 - <<'PY'
+          import pathlib, re
+          version = __import__('os').environ['VERSION']
+          text = pathlib.Path('CHANGELOG.md').read_text(encoding='utf-8')
+          match = re.search(rf'^## {re.escape(version)}\s*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+          notes = (match.group(1).strip() if match else '') or f'Preview release {version}.'
+          pathlib.Path('release-notes.md').write_text(notes + '\n', encoding='utf-8')
+          PY
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$archive" "$archive.sha256" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "CosmicTile ${RELEASE_TAG}" \
+              --notes-file release-notes.md --prerelease
+          fi
