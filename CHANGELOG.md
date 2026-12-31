@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Enabling tiling eases managed windows from their current rectangles into the computed tile frames over about 0.7 seconds. Turning tiling off eases those windows back to their saved frames, unless Reduce Motion is on.
+- A click-through peach overlay draws a shared rounded outline around the tiled cluster and fills a bridge between facing edges while those windows are close. The overlay does not reshape other apps' windows.
+- When tiling turns off, the overlay can shrink toward the Dock as a visual only. CosmicTile still restores window frames and does not take ownership of minimize.
+
 ## 0.4.15
 
 - See each timer’s live countdown in the timer list, even when its card is hidden. Click a saved URL in the list to open it in your default browser.

@@ -17,6 +17,12 @@ The original native NSMenu became unresponsive to external inspection while trac
 
 On the development setup the primary usable frame reserves a 30 pt top menu bar; the secondary visibleFrame covers its entire 1920 × 1080 pt display while actual windows begin at y = 40 pt with a 10 pt gap. The new geometry reserves that menu inset on secondary screens too. Regression tests include a display above the primary and negative coordinates.
 
+## Cluster motion and overlay
+
+Automated TileCore tests cover the 0.7 s ease, reduced-motion snap, rectangular interpolation, facing-edge bridges, shared outline padding, and the overlay-only Dock collapse geometry. App tests check that the cluster overlay ignores mouse events. These tests do not drive a real desktop.
+
+Manual checks still needed on a Mac: enable tiling and watch windows ease into tiles; confirm windows stay rectangular; confirm clicks pass through the overlay; disable tiling and confirm restore still returns the saved frames; turn on Reduce Motion and confirm placement is immediate.
+
 ## Remaining manual checks
 
 Validate enabled/disabled monitors independently using actual application windows, resize mode registration and cleanup, outline following focus, apps with restrictive minimum sizes, display disconnect/reconnect, Spaces, auto-hidden menu bars, and restoration. Replacing an ad-hoc signed bundle can require renewed Accessibility permission. Do not treat the automated geometry tests as end-to-end validation of these scenarios.

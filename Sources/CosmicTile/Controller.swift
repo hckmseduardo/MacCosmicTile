@@ -6,7 +6,12 @@ import TileCore
     var enabled: Bool { !monitorTiling.active.isEmpty }
     var originalMonitors: [Int: String] = [:]
     let focusIndicator = FocusIndicator()
+    let clusterOverlay = ClusterOverlay()
+    let tileAnimator = FrameAnimator()
+    let restoreAnimator = FrameAnimator()
+    var lastClusterFrames: [CGRect] = []
     var lastReconciliation = Date.distantPast
+    var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     var gap: Double = UserDefaults.standard.object(forKey: "gap") as? Double ?? 10
     var axis: Axis = .horizontal
     var automaticOrientation = true
@@ -59,8 +64,25 @@ import TileCore
         }
         return true
     }
+    func bindAnimators() {
+        tileAnimator.onProgress = { [weak self] frames in
+            self?.refreshClusterOverlay(using: Array(frames.values))
+            self?.refreshFocusHint()
+        }
+        tileAnimator.onFinished = { [weak self] results in
+            guard let self else { return }
+            self.failures = results.values.filter { !$0 }.count
+            for (id, frame) in self.tileAnimator.current {
+                if let window = self.windows[id] {
+                    self.windows[id] = ManagedWindow(id: id, element: window.element, frame: frame)
+                }
+            }
+            self.refreshClusterOverlay()
+        }
+    }
     func startTimerIfNeeded() {
         guard enabled, timer == nil else { return }
+        bindAnimators()
         timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -68,6 +90,7 @@ import TileCore
                     self.reconcile(); self.lastReconciliation = Date()
                 }
                 self.refreshFocusHint()
+                if !self.tileAnimator.isRunning { self.refreshClusterOverlay() }
             }
         }
     }
@@ -75,39 +98,56 @@ import TileCore
         guard let key = requested ?? focusedMonitor(), screens.contains(where: { $0.0 == key }) else { return }
         let wasEnabled = monitorTiling.isEnabled(key)
         if !wasEnabled && !ensurePermission() { return }
+        let collapsing = wasEnabled ? tiledFrames() : []
         monitorTiling.toggle(key)
-        if wasEnabled { releaseMonitor(key) }
+        if wasEnabled { releaseMonitor(key, animated: true) }
         if enabled { startTimerIfNeeded(); reconcile() }
-        else { timer?.invalidate(); timer = nil }
+        else {
+            timer?.invalidate(); timer = nil
+            playMinimizeVisual(collapsing)
+        }
         resizeMode = false; onResizeMode?(false)
         refreshFocusHint(); onChange?()
     }
     func toggleAll() {
         let connected = Set(screens.map(\.0))
-        if connected.isSubset(of: monitorTiling.active) { stop(); return }
+        if connected.isSubset(of: monitorTiling.active) { stop(animated: true); return }
         guard ensurePermission() else { return }
         monitorTiling.toggleAll(connected: connected)
         startTimerIfNeeded(); reconcile(); refreshFocusHint(); onChange?()
     }
-    func releaseMonitor(_ key: String) {
+    func releaseMonitor(_ key: String, animated: Bool = false) {
         let owned = originalMonitors.filter { $0.value == key }.map(\.key)
         let bounds = screens.first(where: { $0.0 == key })?.1
+        var moves: [FrameAnimator.Move] = []
         for id in owned {
             if let element = originalWindows[id], let frame = originals[id], let actual = Accessibility.frame(element), monitor(for: actual) == key {
-                Accessibility.setFrame(bounds.map { ScreenGeometry.clamped(frame, to: $0) } ?? frame, of: element)
+                let destination = bounds.map { ScreenGeometry.clamped(frame, to: $0) } ?? frame
+                if animated && !reduceMotion {
+                    moves.append(FrameAnimator.Move(id: id, element: element, from: actual, to: destination))
+                } else {
+                    Accessibility.setFrame(destination, of: element)
+                }
             }
             originals.removeValue(forKey: id); originalWindows.removeValue(forKey: id)
             originalMonitors.removeValue(forKey: id); floating.remove(id)
         }
         layouts.removeValue(forKey: key)
+        if !moves.isEmpty { restoreAnimator.start(moves, reduceMotion: false) }
+        if enabled { refreshClusterOverlay() }
     }
-    func stop() {
+    func stop(animated: Bool = false) {
+        let collapsing = tiledFrames()
         timer?.invalidate(); timer = nil
+        tileAnimator.cancel()
         resizeMode = false; onResizeMode?(false); previousFocus = nil; lastScreens.removeAll()
-        for key in Set(originalMonitors.values) { releaseMonitor(key) }
-        monitorTiling.disableAll(); layouts.removeAll()
+        monitorTiling.disableAll()
+        for key in Set(originalMonitors.values) { releaseMonitor(key, animated: animated) }
+        layouts.removeAll()
         originals.removeAll(); originalWindows.removeAll(); originalMonitors.removeAll(); floating.removeAll()
-        focusIndicator.hide(); onChange?()
+        focusIndicator.hide()
+        if animated { playMinimizeVisual(collapsing) } else { clusterOverlay.hide() }
+        onChange?()
     }
     func refreshFocusHint() {
         guard enabled, AXIsProcessTrusted(), let element = Accessibility.focused(),
@@ -121,8 +161,10 @@ import TileCore
     }
     func reconcile() {
         guard enabled, AXIsProcessTrusted() else { if enabled { stop() }; return }
+        // Keep stepped Accessibility frames from looking like the user moved a window.
+        guard !tileAnimator.isRunning else { return }
         // Never fight an in-progress mouse drag or resize.
-        guard (NSEvent.pressedMouseButtons & 1) == 0 else { return }
+        guard (NSEvent.pressedMouseButtons & 1) == 0 else { clusterOverlay.hide(); return }
         let before = layouts
         let screenSnapshot = Dictionary(screens, uniquingKeysWith: { a, _ in a })
         let focused = Accessibility.focused().map { Int(CFHash($0)) }
@@ -136,7 +178,7 @@ import TileCore
         let oldActive = monitorTiling.active
         monitorTiling.reconcile(connected: available)
         if oldActive != monitorTiling.active { onChange?() }
-        if !enabled { timer?.invalidate(); timer = nil; focusIndicator.hide(); return }
+        if !enabled { timer?.invalidate(); timer = nil; focusIndicator.hide(); clusterOverlay.hide(); return }
         for key in Array(layouts.keys) {
             guard monitorTiling.isEnabled(key) else { layouts.removeValue(forKey: key); continue }
             for id in layouts[key]?.ids ?? [] {
@@ -160,20 +202,68 @@ import TileCore
             layouts[key] = layouts[key]?.inserting(w.id, beside: anchor, axis: direction) ?? .leaf(w.id)
         }
         if before != layouts || lastScreens != screenSnapshot { apply() }
+        else if !tileAnimator.isRunning { refreshClusterOverlay() }
         lastScreens = screenSnapshot
         if let focused, windows[focused] != nil { previousFocus = focused }
     }
     func apply() {
         guard enabled else { return }
+        bindAnimators()
+        restoreAnimator.cancel()
         failures = 0
+        var moves: [FrameAnimator.Move] = []
         for (key, rect) in screens where monitorTiling.isEnabled(key) {
             for (id, frame) in layouts[key]?.frames(in: rect.insetBy(dx: gap, dy: gap), gap: gap) ?? [:] {
                 if let w = windows[id] {
-                    if !Accessibility.setFrame(frame, of: w.element) { failures += 1 }
-                    if let actual = Accessibility.frame(w.element) { windows[id] = ManagedWindow(id: id, element: w.element, frame: actual) }
+                    let current = Accessibility.frame(w.element) ?? w.frame
+                    moves.append(FrameAnimator.Move(id: id, element: w.element, from: current, to: frame))
                 }
             }
         }
+        tileAnimator.start(moves, reduceMotion: reduceMotion)
+        refreshClusterOverlay(using: tileAnimator.isRunning ? moves.map(\.from) : Array(tileAnimator.current.values))
+    }
+    func tiledFrames() -> [CGRect] {
+        var frames: [CGRect] = []
+        for (key, layout) in layouts where monitorTiling.isEnabled(key) {
+            for id in layout.ids {
+                if let frame = windows[id]?.frame ?? originalWindows[id].flatMap({ Accessibility.frame($0) }) {
+                    frames.append(frame)
+                }
+            }
+        }
+        return frames
+    }
+    func refreshClusterOverlay(using frames: [CGRect]? = nil) {
+        guard enabled else { return }
+        let shown = frames ?? tiledFrames()
+        lastClusterFrames = shown
+        if shown.isEmpty { clusterOverlay.hide() } else { clusterOverlay.show(quartzFrames: shown) }
+    }
+    func playMinimizeVisual(_ frames: [CGRect]) {
+        let shown = frames.isEmpty ? lastClusterFrames : frames
+        guard !shown.isEmpty else { clusterOverlay.hide(); return }
+        clusterOverlay.collapseTowardDock(quartzFrames: shown, dockQuartz: dockQuartzFrame(), reduceMotion: reduceMotion)
+    }
+    func dockQuartzFrame() -> CGRect {
+        let desktopTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let screen = NSScreen.screens.first(where: { candidate in
+            lastClusterFrames.contains(where: { ScreenGeometry.appKitFrame($0, desktopTop: desktopTop).intersects(candidate.frame) })
+        }) ?? NSScreen.main ?? NSScreen.screens.first
+        guard let screen else { return CGRect(x: 0, y: desktopTop - 70, width: 400, height: 70) }
+        let frame = screen.frame
+        let visible = screen.visibleFrame
+        let appKitDock: CGRect
+        if visible.minY > frame.minY + 1 {
+            appKitDock = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: visible.minY - frame.minY)
+        } else if visible.minX > frame.minX + 1 {
+            appKitDock = CGRect(x: frame.minX, y: frame.minY, width: visible.minX - frame.minX, height: frame.height)
+        } else if visible.maxX < frame.maxX - 1 {
+            appKitDock = CGRect(x: visible.maxX, y: frame.minY, width: frame.maxX - visible.maxX, height: frame.height)
+        } else {
+            appKitDock = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 70)
+        }
+        return CGRect(x: appKitDock.minX, y: desktopTop - appKitDock.maxY, width: appKitDock.width, height: appKitDock.height)
     }
     func current() -> (Int, String)? {
         guard let element = commandWindow ?? Accessibility.focused() else { return nil }
@@ -185,7 +275,10 @@ import TileCore
         guard enabled, let (id, key) = current(), monitorTiling.isEnabled(key) else { return }
         if floating.remove(id) == nil {
             floating.insert(id); layouts[key] = layouts[key]?.removing(id)
-            if let frame = originals[id], let w = windows[id] { Accessibility.setFrame(frame, of: w.element) }
+            if let frame = originals[id], let w = windows[id] {
+                let current = Accessibility.frame(w.element) ?? w.frame
+                restoreAnimator.start([FrameAnimator.Move(id: id, element: w.element, from: current, to: frame)], reduceMotion: reduceMotion)
+            }
         }
         reconcile(); apply()
     }
