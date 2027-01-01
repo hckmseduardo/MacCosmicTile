@@ -198,6 +198,8 @@ A diagnostic launched from a terminal may have a different Accessibility permiss
 
 The project has **36 unit tests** for placement, insertion, split geometry, negative coordinates, swaps, resizing, rotation, independent monitor state, display removal, restoration clamping and outline coordinate conversion. The native settings and shortcut views were inspected and captured on macOS. App-specific Accessibility behavior and full multi-monitor operation still require real-world validation; unit tests are not a substitute for it.
 
+A push to `main` bumps the patch version when the current version is already tagged, commits that bump only if the files still need it, tags `vX.Y.Z`, builds the Apple Silicon ZIP, and publishes a GitHub prerelease. Pull requests build and upload a CI artifact only. The version-bump commit does not start a second release.
+
 | Source | Responsibility |
 | --- | --- |
 | `Sources/TileCore/Layout.swift` | Layout tree and transformations |
